@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050409">
+<title>YORI — 遺産 | L'Héritage</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Shojumaru&family=VT323&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cards.css">
+</head>
+<body>
+<div id="stage">
+
+  <!-- ====== SCÈNE DE FOND (feu de camp) ====== -->
+  <div id="scene">
+    <div class="cam">
+      <div class="moon"></div>
+      <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+      <div class="mts far"></div>
+      <div class="mts near"></div>
+      <div class="torii"><i class="t-top"></i><i class="t-negi"></i><i class="t-gaku"></i><i class="p-l"></i><i class="p-r"></i></div>
+      <div class="ground"></div>
+      <div class="fire" id="fire">
+        <div class="f-glow"></div>
+        <i class="st" style="left:-1%;bottom:1.6vmin;width:2.6vmin;height:2vmin"></i>
+        <i class="st" style="left:9%;bottom:.5vmin;width:3.2vmin;height:2.3vmin"></i>
+        <i class="st" style="left:21%;bottom:-.3vmin;width:2.6vmin;height:1.9vmin"></i>
+        <i class="st" style="left:37%;bottom:-1.1vmin;width:2.2vmin;height:1.6vmin"></i>
+        <i class="st" style="left:56%;bottom:-1.2vmin;width:2.3vmin;height:1.7vmin"></i>
+        <i class="st" style="left:71%;bottom:-.2vmin;width:3vmin;height:2.2vmin"></i>
+        <i class="st" style="left:85%;bottom:.8vmin;width:2.4vmin;height:1.8vmin"></i>
+        <div class="log a"></div><div class="log b"></div><div class="log c"></div>
+        <div class="fl s l"><i></i></div>
+        <div class="fl s r"><i></i></div>
+        <div class="fl o"><i></i></div>
+        <div class="fl m"><i></i></div>
+        <div class="fl c"><i></i></div>
+      </div>
+    </div>
+  </div>
+  <canvas id="fx"></canvas>
+
+  <!-- ====== ÉCRAN 1 : console ====== -->
+  <section id="scr1" class="screen console">
+    <div class="term">
+      <div class="tl sm" id="tlBoot"><span id="boot"></span></div>
+      <div class="tl" id="tl1"><span class="pr">&gt;</span><span id="l1"></span></div>
+      <div class="tl" id="tl2"><span class="pr">&gt;</span><span id="l2"></span></div>
+    </div>
+    <div class="skip">touchez ▸ passer</div>
+  </section>
+
+  <!-- ====== ÉCRAN 2 : Qwen Studio ====== -->
+  <section id="scr2" class="screen qwen gone">
+    <div class="q-field">
+      <span style="left:16%;--dx:4vmin;animation-duration:9s"></span>
+      <span style="left:42%;--dx:-5vmin;animation-duration:7s;animation-delay:1.4s"></span>
+      <span style="left:68%;--dx:3vmin;animation-duration:10s;animation-delay:.6s"></span>
+      <span style="left:84%;--dx:-4vmin;animation-duration:8s;animation-delay:2.2s"></span>
+    </div>
+    <div class="q-eyebrow">En collaboration avec</div>
+    <div class="q-wrap">
+      <div class="q-ring"></div>
+      <div class="q-ring2"></div>
+      <svg class="q-logo" viewBox="0 0 120 120" role="img" aria-label="Qwen Studio">
+        <defs>
+          <linearGradient id="qg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#a78bfa"/>
+            <stop offset="50%" stop-color="#6d6df8"/>
+            <stop offset="100%" stop-color="#38c6f4"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#qg)" d="M60 4 C64.5 37 83 55.5 116 60 C83 64.5 64.5 83 60 116 C55.5 83 37 64.5 4 60 C37 55.5 55.5 37 60 4 Z"/>
+        <path fill="url(#qg)" opacity=".8" transform="rotate(45 60 60)"
+              d="M60 27 C62.5 45 75 57.5 93 60 C75 62.5 62.5 75 60 93 C57.5 75 45 62.5 27 60 C45 57.5 57.5 45 60 27 Z"/>
+        <circle cx="60" cy="60" r="5.5" fill="#eef"/>
+      </svg>
+    </div>
+    <div class="q-name">QWEN <span class="st">STUDIO</span></div>
+    <div class="q-k">共同制作</div>
+    <div class="skip">touchez ▸ passer</div>
+  </section>
+
+  <!-- ====== ÉCRAN 3 : affiche YORI ====== -->
+  <section id="scr3" class="screen titlescr gone">
+    <div class="t-bg-k">炎</div>
+    <div class="t-stack">
+      <div class="t-row">
+        <h1 class="game-title">YORI</h1>
+        <div class="hanko">縁</div>
+      </div>
+      <div class="t-k">遺産</div>
+      <div class="t-cap">— L'Héritage —</div>
+    </div>
+    <div class="press">Appuyez pour démarrer</div>
+  </section>
+
+  <!-- ====== ÉCRAN 4 : menus ====== -->
+  <section id="scr4" class="screen menuscr gone">
+    <div class="m-head">
+      <h1 class="game-title">YORI</h1>
+      <div class="t-k">遺産</div>
+    </div>
+    <div class="m-div"><i></i><span>炎</span><i></i></div>
+    <nav class="menu">
+      <button type="button" class="mi" data-mode="histoire">
+        <span class="mi-in">
+          <span class="mi-k">物語</span>
+          <span class="mi-t">Mode Histoire<small>L'aventure de Yori</small></span>
+          <span class="mi-a">▸</span>
+        </span>
+      </button>
+      <button type="button" class="mi" data-mode="duel">
+        <span class="mi-in">
+          <span class="mi-k">決闘</span>
+          <span class="mi-t">Duel<small>L'arène des cartes</small></span>
+          <span class="mi-a">▸</span>
+        </span>
+      </button>
+      <button type="button" class="mi" data-action="collection">
+        <span class="mi-in">
+          <span class="mi-k">集</span>
+          <span class="mi-t">Collection<small>Cartes &amp; anecdotes</small></span>
+          <span class="mi-a">▸</span>
+        </span>
+      </button>
+      <button type="button" class="mi" data-mode="parametres">
+        <span class="mi-in">
+          <span class="mi-k">設定</span>
+          <span class="mi-t">Paramètres<small>Options &amp; préférences</small></span>
+          <span class="mi-a">▸</span>
+        </span>
+      </button>
+    </nav>
+    <div class="m-foot">© Pierre Valdeze × Qwen Studio — v0.2</div>
+  </section>
+
+  <!-- ====== ÉCRAN 5 : collection ====== -->
+  <section id="scr5" class="screen colscr gone">
+    <div class="col-decor">
+      <div class="col-veil"></div>
+      <div class="col-watermark">集</div>
+      <div class="col-dust">
+        <span style="left:12%;--dx:5vmin;animation-duration:8s"></span>
+        <span style="left:38%;--dx:-4vmin;animation-duration:10s;animation-delay:1.5s"></span>
+        <span style="left:64%;--dx:6vmin;animation-duration:7s;animation-delay:.7s"></span>
+        <span style="left:86%;--dx:-5vmin;animation-duration:9s;animation-delay:2.3s"></span>
+      </div>
+    </div>
+    <header class="col-head">
+      <button type="button" class="col-back" id="colBack">◀</button>
+      <div class="col-title">
+        <span class="col-t-kanji">収集</span>
+        <span class="col-t-txt">Collection</span>
+      </div>
+      <div class="col-count" id="colCount"></div>
+    </header>
+    <div class="col-grid" id="colGrid"></div>
+    <div class="col-hint">Touchez une carte pour lire son histoire</div>
+  </section>
+
+  <!-- ====== BIENTÔT DISPONIBLE ====== -->
+  <div id="soon" class="soon">
+    <div class="soon-dust">
+      <span style="left:22%;--dx:5vmin;animation-duration:6.5s"></span>
+      <span style="left:52%;--dx:-6vmin;animation-duration:8s;animation-delay:1.2s"></span>
+      <span style="left:78%;--dx:4vmin;animation-duration:7s;animation-delay:.5s"></span>
+    </div>
+    <div class="soon-card" id="soonCard">
+      <div class="soon-mode" id="soonMode">◆ Mode Histoire ◆</div>
+      <div class="enso-box">
+        <svg class="enso" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="guide" cx="50" cy="50" r="44"/>
+          <circle class="draw" cx="50" cy="50" r="44"/>
+        </svg>
+        <div class="enso-flame">炎</div>
+      </div>
+      <div class="soon-k">近日公開</div>
+      <div class="soon-t">Bientôt disponible</div>
+      <p class="soon-s" id="soonSub"></p>
+      <button type="button" class="soon-back" id="soonBack"><span>◀ Retour</span></button>
+    </div>
+  </div>
+
+  <!-- ====== VISIONNEUSE DE CARTE ====== -->
+  <div id="cardView" class="cardview">
+    <button type="button" class="cv-close" id="cvClose">✕</button>
+    <div class="cv-stage" id="cvStage"></div>
+    <div class="cv-hint">Touchez la carte pour la retourner</div>
+  </div>
+
+  <div class="vig"></div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
