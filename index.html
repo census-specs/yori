@@ -8,9 +8,10 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Shojumaru&family=VT323&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Shojumaru&family=VT323&family=Yuji+Syuku&family=Cinzel:wght@600;800&family=Noto+Serif+JP:wght@600;900&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="cards.css">
+<link rel="stylesheet" href="duel.css">
 </head>
 <body>
 <div id="stage">
@@ -161,6 +162,96 @@
     </header>
     <div class="col-grid" id="colGrid"></div>
     <div class="col-hint">Touchez une carte pour lire son histoire</div>
+  </section>
+
+  <!-- ====== ÉCRAN 6 : ARÈNE DE DUEL ====== -->
+  <section id="scr6" class="screen duelscr gone">
+    <div class="arena-board">
+      <div class="ink-watermark"></div>
+
+      <!-- Zone adverse (haut) -->
+      <section class="duel-zone">
+        <div class="hud-bar">
+          <div class="hud-main">
+            <div class="hud-avatar hud-avatar-enemy">鬼</div>
+            <div class="hud-info">
+              <div class="hud-names">
+                <span class="hud-name">Maître Kage</span>
+                <span class="hud-hp hud-hp-enemy" id="enemyHpTxt"></span>
+              </div>
+              <div class="hp-track"><div class="hp-fill hp-fill-enemy" id="enemyHpBar"></div></div>
+            </div>
+            <div class="enemy-hand" id="enemyHand" title="Main de l'adversaire"></div>
+          </div>
+          <div class="hud-ink">
+            <span class="hud-ink-label">Encre Adverse</span>
+            <div class="ink-drops" id="enemyInk"></div>
+            <span class="ink-count" id="enemyInkCount"></span>
+          </div>
+        </div>
+        <div class="field-zone">
+          <div class="field-row" id="enemyBackRow"></div>
+          <div class="field-row" id="enemyFrontRow"></div>
+        </div>
+      </section>
+
+      <!-- Ligne médiane -->
+      <div class="center-divider">
+        <div class="turn-indicator"><i class="turn-dot"></i><span id="turnNum"></span></div>
+        <div class="divider-line"></div>
+        <button type="button" class="triangle-pill" id="triangleHelp" aria-label="Règles du Triangle des Affinités">
+          <span class="aff-force">⚔️</span><span class="tri-arrow">▶</span>
+          <span class="aff-strat">👁️</span><span class="tri-arrow">▶</span>
+          <span class="aff-speed">⚡</span>
+        </button>
+        <div class="divider-line"></div>
+        <button type="button" class="turn-btn" id="endTurn">FIN TOUR</button>
+      </div>
+
+      <!-- Zone joueur (bas) -->
+      <section class="duel-zone">
+        <div class="field-zone">
+          <div class="field-row" id="playerFrontRow"></div>
+          <div class="field-row" id="playerBackRow"></div>
+        </div>
+        <div class="hud-bar">
+          <div class="hud-main">
+            <div class="hud-avatar hud-avatar-player">筆</div>
+            <div class="hud-info">
+              <div class="hud-names">
+                <span class="hud-name hud-name-player">Vous (Scribe)</span>
+                <span class="hud-hp hud-hp-player" id="playerHpTxt"></span>
+              </div>
+              <div class="hp-track"><div class="hp-fill hp-fill-player" id="playerHpBar"></div></div>
+            </div>
+          </div>
+          <div class="hud-ink">
+            <div class="hud-ink-controls">
+              <span class="hud-ink-label hud-ink-label-player">Encre</span>
+              <button type="button" class="ink-btn" id="inkMinus" aria-label="Diminuer l'encre">−</button>
+              <button type="button" class="ink-btn" id="inkPlus" aria-label="Augmenter l'encre">+</button>
+            </div>
+            <div class="ink-drops" id="playerInk"></div>
+            <span class="ink-count" id="playerInkCount"></span>
+          </div>
+        </div>
+        <div class="player-hand" id="playerHand"></div>
+      </section>
+
+      <!-- Infobulle d'inspection -->
+      <div id="duelInspector" class="inspector-toast">
+        <div class="insp-head">
+          <div>
+            <span id="inspCategory" class="insp-category"></span>
+            <h3 id="inspTitle" class="insp-title"></h3>
+          </div>
+          <span id="inspCost" class="insp-cost"></span>
+        </div>
+        <div class="insp-aff" id="inspAffinity"></div>
+        <p id="inspDesc" class="insp-desc"></p>
+        <div class="insp-foot">Touchez n'importe où pour fermer</div>
+      </div>
+    </div>
   </section>
 
   <!-- ====== BIENTÔT DISPONIBLE ====== -->

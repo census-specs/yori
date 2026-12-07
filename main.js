@@ -5,6 +5,7 @@ import { initAudio } from './audio.js';
 import { initParticles } from './particles.js';
 import { initScreens } from './screens.js';
 import { initCollection } from './cards.js';
+import { initDuel } from './duel.js';
 
 // déblocage de l'audio au premier geste + blocage du scroll mobile
 document.addEventListener('pointerdown', initAudio, { once:true });
@@ -14,4 +15,5 @@ document.addEventListener('touchmove', e => {
 
 initParticles();
 initCollection();
+initDuel();
 initScreens();

@@ -50,7 +50,7 @@
 
 .col-grid{position:absolute;top:calc(17vmin + env(safe-area-inset-top));bottom:calc(8vmin + env(safe-area-inset-bottom));
   left:0;right:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
-  display:grid;grid-template-columns:repeat(3,1fr);gap:3.4vmin;padding:1vmin 5vmin 4vmin;align-content:start}
+  display:grid;grid-template-columns:repeat(5,1fr);gap:2.4vmin;padding:1vmin 3vmin 4vmin;align-content:start}
 .col-grid::-webkit-scrollbar{display:none}
 .col-hint{position:absolute;bottom:calc(2.8vmin + env(safe-area-inset-bottom));left:0;right:0;text-align:center;
   font:600 clamp(9px,2.3vmin,12px) var(--ui);letter-spacing:.3em;text-indent:.3em;
@@ -63,10 +63,10 @@
 @keyframes cardIn{from{opacity:0;transform:translateY(3vmin) scale(.9)}to{opacity:1;transform:none}}
 
 /* ============================================================
-   LA CARTE (composant recto/verso)
+   LA CARTE (design maquette arène : "Encre & Or", recto/verso)
    ============================================================ */
-.carte-shell{width:16em;height:22.4em;perspective:60em;cursor:pointer}
-.col-grid .carte-shell{font-size:clamp(9px,4.3vw,19px)}
+.carte-shell{width:7.7em;height:10.2em;perspective:60em;cursor:pointer}
+.col-grid .carte-shell{font-size:clamp(6.5px,2vw,18px)}
 .cv-stage .carte-shell{font-size:clamp(13px,min(5.8vw,4.6vh),23px)}
 
 .carte{width:100%;height:100%;position:relative;transform-style:preserve-3d;
@@ -74,46 +74,45 @@
 .carte.flipped{transform:rotateY(180deg)}
 
 .c-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;
-  border-radius:.9em;border:.14em solid var(--c-aff);overflow:hidden;
+  border-radius:.8em;border:.15em solid var(--c-aff);overflow:hidden;
   display:flex;flex-direction:column;
-  box-shadow:0 .4em 1.6em rgba(0,0,0,.5), inset 0 0 0 .12em rgba(0,0,0,.35)}
+  background:linear-gradient(145deg,#232734 0%,#13161f 100%);
+  box-shadow:0 .3em 1em rgba(0,0,0,.65)}
 
 /* ---------- RECTO ---------- */
-.c-recto{padding:.9em;
-  background:linear-gradient(180deg, var(--c-aff-dk) 0%, #17101a 36%, #120d14 100%)}
-.c-top{display:flex;justify-content:space-between;align-items:center}
-.c-cost{display:inline-flex;align-items:center;gap:.35em;
-  background:rgba(0,0,0,.45);border:1px solid rgba(255,220,170,.3);border-radius:2em;
-  padding:.16em .6em;font:700 1.05em var(--ui);color:var(--gold)}
-.c-cost svg{width:1.05em;height:1.05em}
-.c-affdot{width:1.15em;height:1.15em;border-radius:50%;background:var(--c-aff);
-  box-shadow:0 0 .6em var(--c-aff-gl), inset 0 0 .25em rgba(255,255,255,.5)}
-.c-sym{flex:1;display:grid;place-items:center;font-size:5.2em;line-height:1;
-  color:#f7ead0;text-shadow:0 0 .35em var(--c-aff-gl), 0 .04em 0 rgba(0,0,0,.5)}
+.c-recto{padding:.55em .5em .45em}
+.c-top{display:flex;justify-content:space-between;align-items:flex-start}
+.c-cost{width:1.9em;height:1.9em;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%, #38bdf8, #0369a1 60%, #08090d 100%);
+  border:.15em solid #ffe08a;color:#fff;font:800 1em/1 var(--ui);
+  display:grid;place-items:center;box-shadow:0 .2em .5em rgba(0,0,0,.8)}
+.c-affdot{width:1.9em;height:1.9em;border-radius:50%;background:var(--c-aff);
+  border:1px solid rgba(255,255,255,.5);box-shadow:0 .2em .4em rgba(0,0,0,.7)}
+.c-name{margin-top:.35em;text-align:center;font:700 .78em/1.2 var(--ui);letter-spacing:.08em;
+  text-transform:uppercase;color:#ffe9c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-name.long{font-size:.64em;letter-spacing:.03em}
+.c-art{flex:1;margin-top:.45em;border-radius:.5em;
+  background:radial-gradient(circle at center, rgba(255,255,255,.07) 0%, rgba(0,0,0,.45) 100%);
+  border:1px solid rgba(229,185,92,.22);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.c-sym{font-size:2.6em;line-height:1;color:#f8fafc;text-shadow:0 .2em .6em rgba(0,0,0,.9)}
 .fam-nombre .c-sym,.fam-lettre .c-sym,.fam-romain .c-sym{font-family:var(--disp)}
-.fam-kanji .c-sym{font-family:var(--kanji);font-size:5.6em}
-.fam-grec .c-sym{font-family:Georgia,'Times New Roman',serif;font-size:5.4em}
-.c-name{text-align:center;font:700 1.02em var(--ui);letter-spacing:.14em;text-transform:uppercase;
-  color:#ffe9c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 .3em}
-.c-name.long{font-size:.82em;letter-spacing:.07em}
-.c-sep{height:1px;margin:.65em 1em;background:linear-gradient(90deg,transparent,rgba(255,170,90,.5),transparent)}
-.c-stats{display:flex;justify-content:space-around;font:700 1em var(--ui);letter-spacing:.06em;padding:.15em 0 .25em}
-.c-atk{color:#ffab5e}
-.c-def{color:#8fb7e8}
-.c-desc{font:500 .72em/1.35 var(--ui);color:rgba(243,230,207,.55);text-align:center;
-  padding:0 .5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.c-effet{flex:0 0 auto;font:500 .82em/1.45 var(--ui);color:rgba(243,230,207,.9);
-  text-align:center;padding:.1em .5em .3em}
-.c-cat{margin-top:auto;text-align:center;font:700 .72em var(--ui);letter-spacing:.4em;text-indent:.4em;
-  text-transform:uppercase;padding:.5em 0 .35em;color:var(--paper);
-  background:linear-gradient(90deg,transparent,var(--c-aff-dk) 20%,var(--c-aff-dk) 80%,transparent)}
+.fam-kanji .c-sym{font-family:var(--kanji);font-size:2.8em}
+.fam-grec .c-sym{font-family:Georgia,'Times New Roman',serif}
+.c-tag{margin-top:.3em;font:600 .58em var(--ui);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--gold);opacity:.85}
+.c-stats{display:flex;justify-content:space-between;font:800 .8em var(--ui);padding:.32em .15em 0}
+.c-atk{color:#fcd34d}
+.c-def{color:#7dd3fc}
+.c-effet{display:flex;align-items:center;justify-content:center;text-align:center;
+  min-height:2.6em;font:500 .62em/1.35 var(--ui);color:rgba(243,230,207,.9);padding:.3em .1em 0}
 
 /* ---------- VERSO ---------- */
 .c-verso{transform:rotateY(180deg);padding:1.1em 1em;
   background:
     radial-gradient(circle at 50% 0%, var(--c-aff-dk), transparent 55%),
     repeating-linear-gradient(45deg, rgba(255,255,255,.016) 0 .35em, transparent .35em .7em),
-    #120d13}
+    #13161f}
 .c-verso::before{content:"";position:absolute;inset:.45em;border:1px solid rgba(255,220,170,.12);
   border-radius:.5em;pointer-events:none}
 .c-v-top{display:flex;align-items:baseline;justify-content:center;gap:.6em}

@@ -115,29 +115,27 @@ export const CARTES = [
     anecdote:"Oméga ferme l'alphabet grec comme alpha l'ouvre — d'où l'expression « l'alpha et l'oméga », le début et la fin. En physique, Ω mesure la résistance électrique ; en cosmologie, la densité de l'univers." }
 ];
 
-/* ---------- icône ancre ---------- */
-const ANCRE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21"/><path d="M5 13c0 4.5 3 8 7 8s7-3.5 7-8"/><path d="M5 13l-2-1.2M5 13l2.4-.6M19 13l2-1.2M19 13l-2.4-.6"/></svg>`;
 
 /* ---------- fabrication du DOM d'une carte ---------- */
 export function buildCarte(c){
   const shell = document.createElement('div');
   shell.className = `carte-shell aff-${c.affinite}`;
   const bas = c.categorie === 'monstre'
-    ? `<div class="c-stats"><span class="c-atk">ATK ${c.atk}</span><span class="c-def">DEF ${c.def}</span></div>
-       <div class="c-desc">${c.description}</div>`
+    ? `<div class="c-stats"><span class="c-atk">⚔ ${c.atk}</span><span class="c-def">🛡 ${c.def}</span></div>`
     : `<div class="c-effet">${c.effet.txt}</div>`;
   shell.innerHTML = `
     <div class="carte fam-${c.famille} cat-${c.categorie}">
       <div class="c-face c-recto">
         <div class="c-top">
-          <span class="c-cost">${ANCRE_SVG}<b>${c.cout}</b></span>
+          <span class="c-cost"><b>${c.cout}</b></span>
           <span class="c-affdot"></span>
         </div>
-        <div class="c-sym">${c.symbole}</div>
         <div class="c-name${c.nom.length>15?' long':''}">${c.nom}</div>
-        <div class="c-sep"></div>
+        <div class="c-art">
+          <span class="c-sym">${c.symbole}</span>
+          <span class="c-tag">${FAMILLES[c.famille]}</span>
+        </div>
         ${bas}
-        <div class="c-cat">${CATS[c.categorie].icone} ${CATS[c.categorie].nom}</div>
       </div>
       <div class="c-face c-verso">
         <div class="c-v-top"><span class="c-v-sym">${c.symbole}</span><span class="c-v-name">${c.nom}</span></div>
