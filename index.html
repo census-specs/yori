@@ -4,8 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#050409">
+<meta name="description" content="YORI — L'Héritage : jeu de cartes tactique japonais jouable hors-ligne face à 10 adversaires.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="YORI">
 <title>YORI — 遺産 | L'Héritage</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Shojumaru&family=VT323&family=Yuji+Syuku&family=Cinzel:wght@600;800&family=Noto+Serif+JP:wght@600;900&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
@@ -112,32 +120,38 @@
         <span class="mi-in">
           <span class="mi-k">物語</span>
           <span class="mi-t">Mode Histoire<small>L'aventure de Yori</small></span>
-          <span class="mi-a">▸</span>
+          <span class="mi-a"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </span>
       </button>
       <button type="button" class="mi" data-mode="duel">
         <span class="mi-in">
           <span class="mi-k">決闘</span>
           <span class="mi-t">Duel<small>L'arène des cartes</small></span>
-          <span class="mi-a">▸</span>
+          <span class="mi-a"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </span>
       </button>
       <button type="button" class="mi" data-action="collection">
         <span class="mi-in">
           <span class="mi-k">集</span>
           <span class="mi-t">Collection<small>Cartes &amp; anecdotes</small></span>
-          <span class="mi-a">▸</span>
+          <span class="mi-a"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </span>
       </button>
       <button type="button" class="mi" data-mode="parametres">
         <span class="mi-in">
           <span class="mi-k">設定</span>
           <span class="mi-t">Paramètres<small>Options &amp; préférences</small></span>
-          <span class="mi-a">▸</span>
+          <span class="mi-a"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </span>
       </button>
     </nav>
-    <div class="m-foot">© Pierre Valdeze × Qwen Studio — v0.2</div>
+    <div class="m-foot-wrap">
+      <button type="button" id="pwaInstallBtn" class="pwa-install-btn hidden" aria-label="Installer l'application hors-ligne">
+        <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Installer l’application</span>
+      </button>
+      <div class="m-foot">© Pierre Valdeze × Qwen Studio — v1.0</div>
+    </div>
   </section>
 
   <!-- ====== ÉCRAN 5 : collection ====== -->
@@ -153,7 +167,9 @@
       </div>
     </div>
     <header class="col-head">
-      <button type="button" class="col-back" id="colBack">◀</button>
+      <button type="button" class="col-back" id="colBack" aria-label="Retour au menu">
+        <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
       <div class="col-title">
         <span class="col-t-kanji">収集</span>
         <span class="col-t-txt">Collection</span>
@@ -166,54 +182,153 @@
 
   <!-- ====== ÉCRAN 6 : ARÈNE DE DUEL ====== -->
   <section id="scr6" class="screen duelscr gone">
-    <div class="arena-board">
+
+    <!-- 6A : SÉLECTION DE L'ADVERSAIRE (grille centrée compacte 5/4 colonnes) -->
+    <div id="duelLobby" class="duel-lobby">
+      <header class="lobby-head">
+        <button type="button" class="col-back" id="lobbyBack" aria-label="Retour au menu">
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="lobby-title">
+          <span class="col-t-kanji">戦場</span>
+          <span class="col-t-txt">Choisir un adversaire</span>
+        </div>
+        <div class="col-count" id="lobbyDeckBadge">Deck · 20 cartes</div>
+      </header>
+      <div class="lobby-center">
+        <div class="opp-grid" id="opponentGrid"></div>
+      </div>
+      <p class="lobby-foot">Touchez un combattant pour voir son profil avant le duel</p>
+    </div>
+
+    <!-- 6A-bis : FICHE DU COMBATTANT (1 ÉCRAN SANS SCROLL) -->
+    <div id="oppDetailOverlay" class="opp-detail-overlay" aria-hidden="true">
+      <div class="opp-detail-card" id="oppDetailCard">
+        <button type="button" class="cv-close opp-detail-close" id="oppDetailClose" aria-label="Fermer">
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+        </button>
+        <div class="opp-detail-visual">
+          <div class="opp-detail-frame" id="oppDetailPortrait"></div>
+          <span class="opp-detail-kanji" id="oppDetailKanji"></span>
+        </div>
+        <div class="opp-detail-head">
+          <div class="opp-detail-badges">
+            <span class="opp-detail-diff" id="oppDetailDiff"></span>
+            <span class="opp-detail-decktag">Deck · 20 cartes</span>
+          </div>
+          <h2 class="opp-detail-name" id="oppDetailName"></h2>
+          <div class="opp-detail-role" id="oppDetailTitle"></div>
+          <div class="opp-detail-spec" id="oppDetailSpec"></div>
+        </div>
+        <div class="opp-detail-body">
+          <blockquote class="opp-detail-quote" id="oppDetailQuote"></blockquote>
+          <p class="opp-detail-style" id="oppDetailStyle"></p>
+          <div class="opp-detail-sig">
+            <span class="opp-sig-label">Cartes maîtresses</span>
+            <div class="opp-detail-cards" id="oppDetailCards"></div>
+          </div>
+        </div>
+        <div class="opp-detail-actions">
+          <button type="button" class="pause-act" id="oppDetailBack">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Retour</span>
+          </button>
+          <button type="button" class="pause-act primary" id="oppDetailFight">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M14 5h5v5M19 19L5 5M10 5H5v5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+            <span>Affronter</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6B : PLATEAU DE DUEL PLEINE LARGEUR (3 colonnes desktop / empilé mobile) -->
+    <div class="arena-board hidden" id="arenaBoard">
       <div class="ink-watermark"></div>
 
-      <!-- Zone adverse (haut) -->
-      <section class="duel-zone">
+      <!-- PANNEAU GAUCHE : ADVERSAIRE (Portrait, PV, Encre, Deck, Cimetière, Main) -->
+      <aside class="side-panel enemy-panel" id="enemySidePanel">
         <div class="hud-bar">
-          <div class="hud-main">
-            <div class="hud-avatar hud-avatar-enemy">鬼</div>
+          <div class="hud-main" id="enemyTargetZone">
+            <div class="hud-avatar hud-avatar-enemy" id="enemyAvatar"></div>
             <div class="hud-info">
               <div class="hud-names">
-                <span class="hud-name">Maître Kage</span>
+                <span class="hud-name" id="enemyName">Maître Kage</span>
                 <span class="hud-hp hud-hp-enemy" id="enemyHpTxt"></span>
               </div>
               <div class="hp-track"><div class="hp-fill hp-fill-enemy" id="enemyHpBar"></div></div>
             </div>
-            <div class="enemy-hand" id="enemyHand" title="Main de l'adversaire"></div>
           </div>
           <div class="hud-ink">
-            <span class="hud-ink-label">Encre Adverse</span>
+            <span class="hud-ink-label" id="enemySpecLabel">Encre</span>
             <div class="ink-drops" id="enemyInk"></div>
             <span class="ink-count" id="enemyInkCount"></span>
           </div>
+          <div class="hud-piles">
+            <div class="pile-tag" title="Cartes restantes dans le deck adverse">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 7v11a2 2 0 0 0 2 2h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span class="pile-lbl">Deck</span>
+              <b id="enemyDeckCount">20</b>
+            </div>
+            <button type="button" class="pile-btn" id="enemyGyBtn" title="Voir le cimetière adverse">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 20v-9a5.5 5.5 0 0 1 11 0v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 20h16M12 8.5v5M9.8 10.7h4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span class="pile-lbl">Cimetière</span>
+              <b id="enemyGyCount">0</b>
+            </button>
+          </div>
         </div>
-        <div class="field-zone">
+        <div class="enemy-hand-wrap">
+          <span class="side-sub-label">Main adverse</span>
+          <div class="enemy-hand" id="enemyHand" title="Main de l'adversaire"></div>
+        </div>
+      </aside>
+
+      <!-- COLONNE CENTRALE : TERRAIN DE BATAILLE -->
+      <main class="arena-center">
+        <div class="field-zone enemy-field">
           <div class="field-row" id="enemyBackRow"></div>
           <div class="field-row" id="enemyFrontRow"></div>
         </div>
-      </section>
 
-      <!-- Ligne médiane -->
-      <div class="center-divider">
-        <div class="turn-indicator"><i class="turn-dot"></i><span id="turnNum"></span></div>
-        <div class="divider-line"></div>
-        <button type="button" class="triangle-pill" id="triangleHelp" aria-label="Règles du Triangle des Affinités">
-          <span class="aff-force">⚔️</span><span class="tri-arrow">▶</span>
-          <span class="aff-strat">👁️</span><span class="tri-arrow">▶</span>
-          <span class="aff-speed">⚡</span>
-        </button>
-        <div class="divider-line"></div>
-        <button type="button" class="turn-btn" id="endTurn">FIN TOUR</button>
-      </div>
+        <div class="center-divider">
+          <div class="turn-indicator">
+            <i class="turn-dot" id="turnDot"></i>
+            <span id="turnNum">TOUR 1</span>
+            <em class="phase-tag" id="phaseTag">PIOCHE</em>
+          </div>
+          <button type="button" class="triangle-pill" id="triangleHelp" aria-label="Règles du Triangle des Affinités">
+            <span class="aff-force"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M14 5h5v5M19 19L5 5M10 5H5v5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>
+            <span class="tri-arrow"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="aff-strat"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span>
+            <span class="tri-arrow"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="aff-speed"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L4.5 13.5h6.5L9.5 22l10-12h-6.5L13.5 2z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span>
+          </button>
+          <div class="turn-controls">
+            <button type="button" class="combat-btn hidden" id="combatModeBtn">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 3.5l2 2-9.5 9.5-2-2 9.5-9.5z" fill="currentColor"/><path d="M7 13l4 4M5.5 18.5l2.5-2.5M4 20l1.5-1.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+              <span>COMBAT</span>
+            </button>
+            <button type="button" class="turn-btn" id="endTurn">FIN TOUR</button>
+            <button type="button" class="pause-btn" id="duelPauseBtn" aria-label="Pause" title="Pause">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1" fill="currentColor"/><rect x="13.7" y="5" width="3.8" height="14" rx="1" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
 
-      <!-- Zone joueur (bas) -->
-      <section class="duel-zone">
-        <div class="field-zone">
+        <div class="duel-banner" id="duelBanner">
+          <span id="duelBannerTxt">Préparation du duel…</span>
+          <button type="button" class="banner-cancel hidden" id="cancelTargetBtn">Annuler</button>
+        </div>
+
+        <div class="field-zone player-field">
           <div class="field-row" id="playerFrontRow"></div>
           <div class="field-row" id="playerBackRow"></div>
         </div>
+
+        <div class="player-hand" id="playerHand"></div>
+      </main>
+
+      <!-- PANNEAU DROIT : JOUEUR (Scribe, PV, Encre, Deck, Cimetière, Affinités) -->
+      <aside class="side-panel player-panel" id="playerSidePanel">
         <div class="hud-bar">
           <div class="hud-main">
             <div class="hud-avatar hud-avatar-player">筆</div>
@@ -226,17 +341,48 @@
             </div>
           </div>
           <div class="hud-ink">
-            <div class="hud-ink-controls">
-              <span class="hud-ink-label hud-ink-label-player">Encre</span>
-              <button type="button" class="ink-btn" id="inkMinus" aria-label="Diminuer l'encre">−</button>
-              <button type="button" class="ink-btn" id="inkPlus" aria-label="Augmenter l'encre">+</button>
-            </div>
+            <span class="hud-ink-label hud-ink-label-player">Encre</span>
             <div class="ink-drops" id="playerInk"></div>
             <span class="ink-count" id="playerInkCount"></span>
           </div>
+          <div class="hud-piles">
+            <div class="pile-tag" title="Cartes restantes dans votre deck">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 7v11a2 2 0 0 0 2 2h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span class="pile-lbl">Deck</span>
+              <b id="playerDeckCount">20</b>
+            </div>
+            <button type="button" class="pile-btn" id="playerGyBtn" title="Voir votre cimetière">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 20v-9a5.5 5.5 0 0 1 11 0v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 20h16M12 8.5v5M9.8 10.7h4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span class="pile-lbl">Cimetière</span>
+              <b id="playerGyCount">0</b>
+            </button>
+          </div>
         </div>
-        <div class="player-hand" id="playerHand"></div>
-      </section>
+
+        <div class="side-legend" id="sideLegend">
+          <div class="side-legend-title">Triangle des Affinités</div>
+          <div class="side-legend-row">
+            <span class="aff-tag force"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M14 5h5v5M19 19L5 5M10 5H5v5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> Force</span>
+            <em>bat</em>
+            <span class="aff-tag strat"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg> Stratégie</span>
+          </div>
+          <div class="side-legend-row">
+            <span class="aff-tag strat"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg> Stratégie</span>
+            <em>bat</em>
+            <span class="aff-tag speed"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L4.5 13.5h6.5L9.5 22l10-12h-6.5L13.5 2z" fill="currentColor"/></svg> Vitesse</span>
+          </div>
+          <div class="side-legend-row">
+            <span class="aff-tag speed"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L4.5 13.5h6.5L9.5 22l10-12h-6.5L13.5 2z" fill="currentColor"/></svg> Vitesse</span>
+            <em>bat</em>
+            <span class="aff-tag force"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M14 5h5v5M19 19L5 5M10 5H5v5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> Force</span>
+          </div>
+          <div class="side-legend-note">Avantage : <b>×1.5 ATK</b> · Désavantage : <b>×0.75 ATK</b></div>
+        </div>
+      </aside>
+
+      <!-- Canvas particules d'impact + popups de dégâts -->
+      <canvas id="arenaFx" class="arena-fx"></canvas>
+      <div id="fxPopups" class="fx-popups"></div>
 
       <!-- Infobulle d'inspection -->
       <div id="duelInspector" class="inspector-toast">
@@ -249,7 +395,144 @@
         </div>
         <div class="insp-aff" id="inspAffinity"></div>
         <p id="inspDesc" class="insp-desc"></p>
+        <p id="inspLore" class="insp-lore"></p>
         <div class="insp-foot">Touchez n'importe où pour fermer</div>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY SHIFUMI RYTHMÉ (QUI COMMENCE) ====== -->
+    <div id="shifumiOverlay" class="duel-pause" aria-hidden="true">
+      <div class="pause-panel shifumi-panel">
+        <div class="pause-k">じゃんけん</div>
+        <h2 class="pause-title">Shifumi d'Ouverture</h2>
+        <p class="pause-desc" id="shifumiPrompt">Choisissez votre signe pour décider qui débute face à <b id="shifumiOppName"></b>.</p>
+        <div class="shifumi-arena" id="shifumiResult">
+          <div class="shi-side left" id="shiPlayerBox">
+            <span class="shi-who">Vous</span>
+            <span class="shi-sign" id="shiPlayerSign"></span>
+          </div>
+          <div class="shi-mid">
+            <span class="shi-beat" id="shifumiBeat">VS</span>
+            <span class="shi-clash-ring" id="shifumiFlash"></span>
+          </div>
+          <div class="shi-side right" id="shiEnemyBox">
+            <span class="shi-who" id="shiOppShort">Adversaire</span>
+            <span class="shi-sign" id="shiEnemySign"></span>
+          </div>
+        </div>
+        <p class="shifumi-status" id="shifumiStatus"></p>
+        <div class="shifumi-choices" id="shifumiChoices">
+          <button type="button" class="shi-btn" data-sign="pierre"><span class="shi-btn-ic" data-shi="pierre"></span><small>Pierre</small></button>
+          <button type="button" class="shi-btn" data-sign="feuille"><span class="shi-btn-ic" data-shi="feuille"></span><small>Feuille</small></button>
+          <button type="button" class="shi-btn" data-sign="ciseaux"><span class="shi-btn-ic" data-shi="ciseaux"></span><small>Ciseaux</small></button>
+        </div>
+        <button type="button" class="pause-act primary hidden" id="shifumiStartBtn">
+          <span>Commencer le duel</span>
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.2v13.6L18.5 12 7 5.2z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY PIOCHE 2 CHOIX 1 ====== -->
+    <div id="drawChoiceOverlay" class="duel-pause" aria-hidden="true">
+      <div class="pause-panel draw-panel">
+        <div class="pause-k">選択</div>
+        <h2 class="pause-title">Pioche Tactique</h2>
+        <p class="pause-desc">Choisissez <b>1 carte</b> à ajouter à votre main. L’autre sera remélangée dans votre deck.</p>
+        <div class="draw-pair" id="drawPair"></div>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY ACTION DE CARTE ====== -->
+    <div id="cardActionOverlay" class="duel-pause" aria-hidden="true">
+      <div class="pause-panel action-panel">
+        <div class="action-card-preview" id="actionCardPreview"></div>
+        <div class="action-card-meta">
+          <h3 class="action-card-name" id="actionCardName"></h3>
+          <p class="action-card-info" id="actionCardInfo"></p>
+          <p class="action-card-fx" id="actionCardFx"></p>
+        </div>
+        <div class="pause-actions" id="actionButtons"></div>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY CHOIX D'EFFET (EX: CARREFOUR DE Y) ====== -->
+    <div id="effectChoiceOverlay" class="duel-pause" aria-hidden="true">
+      <div class="pause-panel">
+        <div class="pause-k">選択</div>
+        <h2 class="pause-title" id="effChoiceTitle">Choix d’Effet</h2>
+        <p class="pause-desc" id="effChoiceDesc"></p>
+        <div class="pause-actions" id="effChoiceBtns"></div>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY CIMETIÈRE ====== -->
+    <div id="graveyardOverlay" class="duel-pause" aria-hidden="true">
+      <div class="pause-panel gy-panel">
+        <div class="pause-k">墓地</div>
+        <h2 class="pause-title" id="gyTitle">Cimetière</h2>
+        <p class="pause-desc" id="gyDesc">Cartes éliminées ou consommées pendant le duel.</p>
+        <div class="gy-grid" id="gyGrid"></div>
+        <button type="button" class="pause-act" id="gyCloseBtn">Fermer</button>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY PAUSE & CONFIRMATION ====== -->
+    <div id="duelPauseOverlay" class="duel-pause" aria-hidden="true">
+      <div class="pause-panel" id="pauseMenuPanel">
+        <div class="pause-k">一時停止</div>
+        <h2 class="pause-title">Pause</h2>
+        <p class="pause-sub" id="pauseOppSub">Duel en cours</p>
+        <div class="pause-actions">
+          <button type="button" class="pause-act primary" id="pauseResume">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.2v13.6L18.5 12 7 5.2z" fill="currentColor"/></svg>
+            <span>Reprendre</span>
+          </button>
+          <button type="button" class="pause-act" id="pauseRestart">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Recommencer</span>
+          </button>
+          <button type="button" class="pause-act danger" id="pauseSurrender">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+            <span>Abandonner</span>
+          </button>
+          <button type="button" class="pause-act" id="pauseMenu">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Menu principal</span>
+          </button>
+        </div>
+      </div>
+      <div class="pause-panel hidden" id="pauseConfirmPanel">
+        <div class="pause-k">確認</div>
+        <h2 class="pause-title" id="confirmTitle">Confirmation</h2>
+        <p class="pause-desc" id="confirmDesc"></p>
+        <div class="pause-confirm-btns">
+          <button type="button" class="pause-act" id="confirmCancel">Annuler</button>
+          <button type="button" class="pause-act danger" id="confirmOk">Confirmer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY RÉSULTAT DUEL ====== -->
+    <div id="duelResultOverlay" class="duel-pause" aria-hidden="true">
+      <div class="pause-panel">
+        <div class="pause-k" id="resultKanji">敗北</div>
+        <h2 class="pause-title" id="resultTitle">Duel terminé</h2>
+        <p class="pause-desc" id="resultDesc"></p>
+        <div class="pause-actions">
+          <button type="button" class="pause-act primary" id="resultRestart">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Rejouer</span>
+          </button>
+          <button type="button" class="pause-act" id="resultLobby">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M14 5h5v5M19 19L5 5M10 5H5v5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+            <span>Changer d’adversaire</span>
+          </button>
+          <button type="button" class="pause-act" id="resultMenu">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Menu principal</span>
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -273,15 +556,48 @@
       <div class="soon-k">近日公開</div>
       <div class="soon-t">Bientôt disponible</div>
       <p class="soon-s" id="soonSub"></p>
-      <button type="button" class="soon-back" id="soonBack"><span>◀ Retour</span></button>
+      <button type="button" class="soon-back" id="soonBack">
+        <span>
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Retour
+        </span>
+      </button>
     </div>
   </div>
 
   <!-- ====== VISIONNEUSE DE CARTE ====== -->
   <div id="cardView" class="cardview">
-    <button type="button" class="cv-close" id="cvClose">✕</button>
+    <button type="button" class="cv-close" id="cvClose" aria-label="Fermer">
+      <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+    </button>
     <div class="cv-stage" id="cvStage"></div>
     <div class="cv-hint">Touchez la carte pour la retourner</div>
+  </div>
+
+  <!-- ====== INDICATEUR HORS-LIGNE & MODALE iOS PWA ====== -->
+  <div id="offlineBadge" class="offline-badge hidden" role="status" aria-live="polite">
+    <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l20 20M16.7 16.7H7a4.5 4.5 0 0 1-.4-8.98A6 6 0 0 1 17.5 9.2a4 4 0 0 1 3 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Mode hors-ligne</span>
+  </div>
+
+  <div id="pwaIosModal" class="pwa-ios-modal" aria-hidden="true">
+    <div class="pwa-ios-card">
+      <button type="button" class="cv-close pwa-ios-close" id="pwaIosClose" aria-label="Fermer">
+        <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+      </button>
+      <div class="pwa-ios-k">追加</div>
+      <h2 class="pwa-ios-title">Installer YORI sur iOS</h2>
+      <ol class="pwa-ios-steps">
+        <li>
+          <span class="pwa-step-ic"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0-12l-4 4m4-4l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span>Touchez le bouton <b>Partager</b> dans Safari</span>
+        </li>
+        <li>
+          <span class="pwa-step-ic"><svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span>Choisissez <b>Sur l’écran d’accueil</b> puis <b>Ajouter</b></span>
+        </li>
+      </ol>
+    </div>
   </div>
 
   <div class="vig"></div>

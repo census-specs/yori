@@ -1,0 +1,112 @@
+/* ============================================================
+   sw.js — Service Worker Hors-ligne pour YORI v1
+   ============================================================ */
+const CORE_CACHE = 'yori-v1-core';
+const FONT_CACHE = 'yori-v1-fonts';
+
+const PRECACHE_URLS = [
+  '/',
+  '/index.html',
+  '/style.css',
+  '/cards.css',
+  '/duel.css',
+  '/main.js',
+  '/screens.js',
+  '/cards.js',
+  '/duel.js',
+  '/opponents.js',
+  '/icons.js',
+  '/audio.js',
+  '/particles.js',
+  '/pwa.js',
+  '/manifest.webmanifest',
+  '/icon.svg',
+  '/pwa-192x192.png',
+  '/pwa-512x512.png',
+  '/pwa-maskable-512x512.png',
+  '/apple-touch-icon.png',
+  '/src/assets/images/portrait_renji_human_1796640307788.jpg',
+  '/src/assets/images/portrait_sora_human_1796640308878.jpg',
+  '/src/assets/images/portrait_sextus_human_1796640308802.jpg',
+  '/src/assets/images/portrait_aoi_human_1796640310095.jpg',
+  '/src/assets/images/portrait_tetsuo_human_1796640309631.jpg',
+  '/src/assets/images/portrait_euclide_human_1796640309865.jpg',
+  '/src/assets/images/portrait_kage_1796637812688.jpg',
+  '/src/assets/images/portrait_kenji_1796637813355.jpg',
+  '/src/assets/images/portrait_hypatie_1796637813796.jpg',
+  '/src/assets/images/portrait_yori_1796637812433.jpg'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CORE_CACHE)
+      .then(cache => cache.addAll(PRECACHE_URLS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(
+        keys
+          .filter(key => key !== CORE_CACHE && key !== FONT_CACHE)
+          .map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if(request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  // Navigation requests: network-first, fallback to precached index.html offline
+  if(request.mode === 'navigate'){
+    event.respondWith(
+      fetch(request)
+        .then(res => {
+          if(res && res.ok){
+            const copy = res.clone();
+            caches.open(CORE_CACHE).then(cache => cache.put('/index.html', copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Google Fonts: cache-first / stale-while-revalidate
+  if(url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com'){
+    event.respondWith(
+      caches.open(FONT_CACHE).then(cache =>
+        cache.match(request).then(cached => {
+          const networkFetch = fetch(request).then(res => {
+            if(res && res.ok) cache.put(request, res.clone());
+            return res;
+          }).catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
+  // Same-origin assets: cache-first with background revalidation
+  if(url.origin === self.location.origin){
+    event.respondWith(
+      caches.open(CORE_CACHE).then(cache =>
+        cache.match(request).then(cached => {
+          const networkFetch = fetch(request).then(res => {
+            if(res && res.ok) cache.put(request, res.clone());
+            return res;
+          }).catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+  }
+});

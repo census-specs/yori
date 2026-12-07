@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="YORI">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#28161a"/>
+      <stop offset="65%" stop-color="#0d0b14"/>
+      <stop offset="100%" stop-color="#050409"/>
+    </radialGradient>
+    <linearGradient id="flameOuter" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffcf70"/>
+      <stop offset="45%" stop-color="#ff8c2e"/>
+      <stop offset="100%" stop-color="#c52f2f"/>
+    </linearGradient>
+    <linearGradient id="flameInner" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fff8dc"/>
+      <stop offset="100%" stop-color="#ffb35c"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#e5b95c" stroke-opacity="0.35" stroke-width="10" stroke-dasharray="680 70"/>
+  <path d="M266 78 C334 164 394 234 394 318 A138 138 0 1 1 118 318 C118 240 170 188 205 144 C209 196 239 222 260 230 C244 174 248 118 266 78 Z" fill="url(#flameOuter)"/>
+  <path d="M260 202 C294 250 322 280 322 328 A66 66 0 1 1 190 328 C190 290 216 258 238 236 C242 262 256 276 268 280 C260 250 256 224 260 202 Z" fill="url(#flameInner)"/>
+  <rect x="334" y="344" width="66" height="66" rx="12" transform="rotate(-8 367 377)" fill="#c52f2f" stroke="#ffe9d6" stroke-opacity="0.6" stroke-width="4"/>
+</svg>

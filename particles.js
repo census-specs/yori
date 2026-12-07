@@ -1,5 +1,5 @@
 /* ============================================================
-   particles.js — ciel étoilé, braises du feu, étoile filante
+   particles.js — ciel étoilé, braises du feu, impacts d'arène
    ============================================================ */
 const cv = document.querySelector('#fx');
 const cx = cv.getContext('2d');
@@ -8,6 +8,10 @@ let W = 0, H = 0, vm = 0, acc = 0, last = performance.now();
 const stars = [];
 let embers = [];
 let shoot = null, nextShoot = 6;
+
+/* Canvas d'impact dédié par-dessus l'arène */
+let acv = null, acx = null, aW = 0, aH = 0;
+const sparks = [];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -18,7 +22,7 @@ function resize(){
   cv.height = Math.round(H*DPR);
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
   vm = Math.min(W, H)/100;
-  // position de la lune (identique au CSS) pour ne pas dessiner d'étoiles dessus
+
   const mx = W*.86 - 7.5*vm, my = H*.11 + 7.5*vm;
   stars.length = 0;
   const n = clamp(Math.round(W*H/9000), 50, 150);
@@ -28,6 +32,19 @@ function resize(){
     if(Math.hypot(s.x-mx, s.y-my) < 10*vm) continue;
     stars.push(s);
   }
+
+  resizeArenaFx();
+}
+
+function resizeArenaFx(){
+  if(!acv) return;
+  const rect = acv.parentElement.getBoundingClientRect();
+  if(!rect.width || !rect.height) return;
+  const DPR = clamp(devicePixelRatio||1, 1, 2);
+  aW = rect.width; aH = rect.height;
+  acv.width = Math.round(aW * DPR);
+  acv.height = Math.round(aH * DPR);
+  acx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 
 function mkEmber(pow){
@@ -43,15 +60,37 @@ function mkEmber(pow){
   };
 }
 
-/* gerbe d'étincelles (appelée quand on démarre le jeu) */
 export function spawnBurst(){
   for(let i=0;i<26;i++) embers.push(mkEmber(2.4));
+}
+
+/* Gerbe de particules sur le plateau aux coordonnées d'un élément DOM */
+export function spawnArenaImpact(targetEl, color = '#fbbf24', count = 24){
+  if(!acv || !targetEl) return;
+  if(!aW || !aH) resizeArenaFx();
+  const boardRect = acv.getBoundingClientRect();
+  const elRect = targetEl.getBoundingClientRect();
+  const ox = elRect.left - boardRect.left + elRect.width / 2;
+  const oy = elRect.top - boardRect.top + elRect.height / 2;
+
+  for(let i = 0; i < count; i++){
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 70 + Math.random() * 210;
+    sparks.push({
+      x: ox, y: oy,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 30,
+      r: 2 + Math.random() * 3.5,
+      life: 0,
+      max: 0.36 + Math.random() * 0.34,
+      color
+    });
+  }
 }
 
 function step(dt, t){
   cx.clearRect(0, 0, W, H);
 
-  // étoiles scintillantes
   for(const s of stars){
     cx.globalAlpha = .22 + .5*(.5+.5*Math.sin(t*s.sp+s.p));
     cx.fillStyle = s.warm ? '#ffe6c0' : '#cdd6f4';
@@ -59,7 +98,6 @@ function step(dt, t){
   }
   cx.globalAlpha = 1;
 
-  // apparition continue des braises
   acc += dt; const iv = 1/22;
   while(acc > iv){ acc -= iv; if(embers.length < 160) embers.push(mkEmber(1)); }
 
@@ -80,7 +118,6 @@ function step(dt, t){
   cx.globalAlpha = 1;
   cx.globalCompositeOperation = 'source-over';
 
-  // étoile filante occasionnelle
   nextShoot -= dt;
   if(nextShoot <= 0 && !shoot){
     shoot = { x:W*(.2+Math.random()*.6), y:H*(.05+Math.random()*.18),
@@ -98,6 +135,31 @@ function step(dt, t){
     cx.lineTo(shoot.x-shoot.vx*.22, shoot.y-shoot.vy*.22); cx.stroke();
     if(shoot.life > .8) shoot = null;
   }
+
+  /* particules d'impact de l'arène */
+  if(acx && sparks.length){
+    acx.clearRect(0, 0, aW, aH);
+    acx.globalCompositeOperation = 'lighter';
+    for(let i = sparks.length - 1; i >= 0; i--){
+      const p = sparks[i];
+      p.life += dt;
+      if(p.life >= p.max){ sparks.splice(i, 1); continue; }
+      p.vx *= 0.94;
+      p.vy = p.vy * 0.94 + 260 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const k = 1 - p.life / p.max;
+      acx.globalAlpha = k;
+      acx.fillStyle = p.color;
+      acx.beginPath();
+      acx.arc(p.x, p.y, p.r * k, 0, 7);
+      acx.fill();
+    }
+    acx.globalAlpha = 1;
+    acx.globalCompositeOperation = 'source-over';
+  } else if(acx && aW && aH){
+    acx.clearRect(0, 0, aW, aH);
+  }
 }
 
 function loop(now){
@@ -107,8 +169,14 @@ function loop(now){
 }
 
 export function initParticles(){
+  acv = document.querySelector('#arenaFx');
+  acx = acv ? acv.getContext('2d') : null;
   resize();
   addEventListener('resize', resize);
   addEventListener('orientationchange', () => setTimeout(resize, 120));
   requestAnimationFrame(loop);
+}
+
+export function syncArenaFxSize(){
+  resizeArenaFx();
 }

@@ -4,7 +4,7 @@
 import { initAudio, tick, tap, whoosh, bell } from './audio.js';
 import { spawnBurst } from './particles.js';
 import { openCollection, closeCollection, isCollectionOpen, closeViewer, isViewerOpen } from './cards.js';
-import { openDuel, closeDuel, isDuelOpen } from './duel.js';
+import { openDuel, isDuelOpen, handleDuelEscape } from './duel.js';
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -125,7 +125,7 @@ export function initScreens(){
     if(e.key === 'Escape'){
       if(isViewerOpen()) closeViewer();
       else if(isCollectionOpen()) closeCollection();
-      else if(isDuelOpen()) closeDuel();
+      else if(isDuelOpen()) handleDuelEscape();
       else if(soonEl.classList.contains('open')) closeSoon();
       return;
     }
