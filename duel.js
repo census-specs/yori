@@ -12,8 +12,8 @@ const PV_MAX = 3000;
 
 const AFF = {
   force:     { nom:'Force (Rouge)',    bg:'#b91c1c', icone:'⚔️', sym:'#fecaca' },
-  strategie: { nom:'Stratégie (Bleu)', bg:'#1d4ed8', icone:'👁️', sym:'#bfdbfe' },
-  vitesse:   { nom:'Vitesse (Vert)',   bg:'#047857', icone:'⚡', sym:'#a7f3d0' }
+  strategie: { nom:'Stratégie (Vert)', bg:'#047857', icone:'👁️', sym:'#a7f3d0' },
+  vitesse:   { nom:'Vitesse (Bleu)',   bg:'#1d4ed8', icone:'⚡', sym:'#bfdbfe' }
 };
 
 const ENEMY  = { nom:'Maître Kage',   hp:2450, ink:4, inkMax:6, main:5 };
@@ -51,7 +51,7 @@ const PLAYER_FRONT = [
 
 const PLAYER_BACK = [
   null,
-  { titre:'Votre Carte Posée : 影 (Ombre)', cat:'Carte Piège Posée (Horizontale)', affLabel:'Stratégie (Bleu)', cout:'2 Encres',
+  { titre:'Votre Carte Posée : 影 (Ombre)', cat:'Carte Piège Posée (Horizontale)', affLabel:'Stratégie (Vert)', cout:'2 Encres',
     desc:'Posée à l’horizontale, face cachée pour l’adversaire. S’active quand un ennemi attaque : annule l’attaque et pioche 1 carte.' },
   { titre:'Votre Carte Posée : VII (Sceau)', cat:'Carte Magie Posée (Horizontale)', affLabel:'Force (Rouge)', cout:'1 Encre',
     desc:'Posée à l’horizontale. Augmente de +400 l’ATK d’une carte Force durant la phase de combat.' },
@@ -170,7 +170,7 @@ function closeInspector(){ $('#duelInspector').classList.remove('visible'); }
 
 function triangleHelp(){
   inspect('Triangle des Affinités', 'Mécanique de Combat', 'Force • Stratégie • Vitesse', 'Bonus +500 ATK',
-    '• ⚔️ Force (Rouge) domine 👁️ Stratégie (Bleu)\n• 👁️ Stratégie (Bleu) domine ⚡ Vitesse (Vert)\n• ⚡ Vitesse (Vert) domine ⚔️ Force (Rouge)');
+    '• ⚔️ Force (Rouge) domine 👁️ Stratégie (Vert)\n• 👁️ Stratégie (Vert) domine ⚡ Vitesse (Bleu)\n• ⚡ Vitesse (Bleu) domine ⚔️ Force (Rouge)');
 }
 
 function endTurn(){

@@ -9,7 +9,7 @@
 .duelscr{
   --dw:min(100vw, 46.2vh);
   --gold:#e5b95c; --gold-bright:#ffe08a; --gold-dim:#7c622b;
-  --aff-force:#ef4444; --aff-strat:#3b82f6; --aff-speed:#10b981;
+  --aff-force:#e0483e; --aff-strat:#43a35e; --aff-speed:#3f7fe0; /* harmonisé avec la Collection (cards.css) : Force rouge, Stratégie verte, Vitesse bleue */
   --mystic:'Cinzel', serif; --dkanji:'Noto Serif JP', serif; --dui:'Plus Jakarta Sans', sans-serif;
   z-index:3; display:block;
   font-family:var(--dui); color:#f3f4f6;
