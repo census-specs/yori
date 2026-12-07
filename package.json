@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js",
+    "build": "node --check server.js && node -e \"import('node:fs').then(fs=>{fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist/src/assets/images',{recursive:true});for(const f of ['index.html','style.css','cards.css','duel.css','main.js','screens.js','cards.js','duel.js','opponents.js','icons.js','audio.js','particles.js','pwa.js','sw.js','manifest.webmanifest','icon.svg','pwa-192x192.png','pwa-512x512.png','pwa-maskable-512x512.png','apple-touch-icon.png'])fs.copyFileSync(f,'dist/'+f);fs.cpSync('src/assets/images','dist/src/assets/images',{recursive:true});})\"",
     "lint": "node --check server.js main.js screens.js duel.js cards.js icons.js audio.js particles.js opponents.js pwa.js sw.js"
   },
   "dependencies": {
