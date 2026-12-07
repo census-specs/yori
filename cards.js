@@ -99,7 +99,7 @@ export const CARTES = [
   { id:'gPI', symbole:'π', famille:'grec', nom:"L'Infini Rond", categorie:'magie',
     affinite:'strategie', cout:3, atk:null, def:null,
     effet:{ txt:'+314 ATK à un monstre allié.' },
-    description:'Il ne s'arrête jamais.',
+    description:"Il ne s'arrête jamais.",
     anecdote:"π est le rapport entre la circonférence d'un cercle et son diamètre, et il ne s'arrête jamais : 3,14159…, sans motif, pour toujours. On en a calculé plus de 100 000 milliards de décimales — sans jamais trouver la fin." },
 
   { id:'gPSI', symbole:'ψ', famille:'grec', nom:"L'Écho de l'Âme", categorie:'magie',

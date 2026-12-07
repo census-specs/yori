@@ -8,7 +8,9 @@ import { initCollection } from './cards.js';
 
 // déblocage de l'audio au premier geste + blocage du scroll mobile
 document.addEventListener('pointerdown', initAudio, { once:true });
-document.addEventListener('touchmove', e => e.preventDefault(), { passive:false });
+document.addEventListener('touchmove', e => {
+  if(!e.target.closest || !e.target.closest('.col-grid, .c-v-text')) e.preventDefault();
+}, { passive:false });
 
 initParticles();
 initCollection();
