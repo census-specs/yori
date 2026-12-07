@@ -1,7 +1,7 @@
 /* ============================================================
    sw.js — Service Worker Hors-ligne pour YORI v1
    ============================================================ */
-const CORE_CACHE = 'yori-v1-core';
+const CORE_CACHE = 'yori-v1.2-core';
 const FONT_CACHE = 'yori-v1-fonts';
 
 const PRECACHE_URLS = [
@@ -20,6 +20,7 @@ const PRECACHE_URLS = [
   '/particles.js',
   '/pwa.js',
   '/manifest.webmanifest',
+  '/src/assets/audio/tracks.json',
   '/icon.svg',
   '/pwa-192x192.png',
   '/pwa-512x512.png',

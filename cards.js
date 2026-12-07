@@ -1,8 +1,8 @@
 /* ============================================================
-   cards.js — Données des 50 cartes, Collection & visionneuse
-   Pierre Valdeze × Qwen Studio
+   cards.js — Données des 62 cartes, Collection & visionneuse
+   Pierre Valdeze × Google AI Studio
    ============================================================ */
-import { tap, whoosh } from './audio.js';
+import { tap, whoosh, playMusicScene } from './audio.js';
 import { svgIcon } from './icons.js';
 
 const $ = s => document.querySelector(s);
@@ -15,7 +15,7 @@ export const AFFINITES = {
 };
 export const MULT_FORT = 1.5;      // dégâts x1.5 sur l'affinité battue
 export const MULT_FAIBLE = 0.75;   // dégâts x0.75 sinon
-export const PV_JOUEUR = 3000;
+export const PV_JOUEUR = 8000;
 export const ANCRE_MAX = 10;       // +1 ancre par tour, max 10
 
 export const FAMILLES = {
@@ -26,7 +26,8 @@ export const FAMILLES = {
 export const CATS = {
   monstre:   { nom:'Monstre',   icon:'atk' },
   magie:     { nom:'Magie',     icon:'power' },
-  evenement: { nom:'Événement', icon:'event' }
+  evenement: { nom:'Événement', icon:'event' },
+  terrain:   { nom:'Terrain',   icon:'terrain' }
 };
 
 export const RARETES = {
@@ -93,6 +94,18 @@ export const CARTES = [
     description:'Un ruban sans début ni fin qui déborde d’encre.',
     anecdote:"Le symbole ∞ (lemniscate) a été introduit en mathématiques par John Wallis en 1655. Georg Cantor a ensuite prouvé au XIXe siècle qu'il existe plusieurs tailles d'infini, certains strictement plus grands que d'autres !" },
 
+  { id:'nE', symbole:'e', famille:'nombre', nom:"Constante d'Euler", categorie:'monstre', rarete:'rare',
+    affinite:'strategie', cout:3, atk:1150, def:1450,
+    effet:{ type:'regen_self', txt:'Régénération : restaure 250 PV par tour tant qu’elle reste sur le terrain.' },
+    description:'Elle croît continuellement sans jamais s’épuiser.',
+    anecdote:"Le nombre e (≈ 2,71828), découvert en étudiant les intérêts composés par Bernoulli puis nommé en hommage à Leonhard Euler, est la base naturelle de la croissance continue en mathématiques." },
+
+  { id:'n108', symbole:'108', famille:'nombre', nom:'Le Cycle Sacré', categorie:'monstre', rarete:'epique',
+    affinite:'force', cout:6, atk:2200, def:1800,
+    effet:{ type:'brulure_invocation', txt:'À l’invocation : inflige Brûlure à un monstre adverse (-250 ATK/DEF et 200 PV par tour).' },
+    description:'Cent huit coups de cloche purifient l’arène.',
+    anecdote:"Dans les temples japonais, on sonne la cloche 108 fois la nuit du Nouvel An (Joya no Kane). En géométrie, 108° est aussi l’angle intérieur exact d’un pentagone régulier !" },
+
   /* ==================== LETTRES (10) ==================== */
   { id:'lA', symbole:'A', famille:'lettre', nom:"L'Initiale", categorie:'monstre', rarete:'commune',
     affinite:'vitesse', cout:1, atk:600, def:300, effet:null,
@@ -148,6 +161,18 @@ export const CARTES = [
     description:"L'étincelle choisie par la flamme.",
     anecdote:"Les pythagoriciens dessinaient le Y pour symboliser le carrefour de la vie : la branche de droite mène à la vertu, celle de gauche à la facilité. C'est aussi la lettre de Yori — ce n'est pas un hasard." },
 
+  { id:'lJ', symbole:'J', famille:'lettre', nom:"L'Étincelle Jumelle", categorie:'magie', rarete:'rare',
+    affinite:'vitesse', cout:2, atk:null, def:null,
+    effet:{ type:'applique_sceau', txt:'Applique Sceau (2 tours) à un monstre adverse : pouvoirs et bonus d’affinité annulés.' },
+    description:'Elle scelle la voix de l’adversaire d’un trait vif.',
+    anecdote:"J est la plus jeune lettre de l’alphabet latin moderne : issue d’un allongement du I par les imprimeurs humanistes de la Renaissance pour distinguer le son consonne." },
+
+  { id:'lW', symbole:'W', famille:'lettre', nom:'La Double Lame', categorie:'monstre', rarete:'epique',
+    affinite:'vitesse', cout:5, atk:1950, def:1200,
+    effet:{ type:'ascension_fury', txt:'Si invoquée par Ascension : gagne +400 ATK et peut attaquer deux fois ce tour.' },
+    description:'Deux ailes unies multiplient la cadence de frappe.',
+    anecdote:"Apparue au Moyen Âge en Europe du Nord en doublant deux V (« double U / double V »), W symbolise l’élan dédoublé par la transmission." },
+
   /* ==================== CHIFFRES ROMAINS (10) ==================== */
   { id:'rI', symbole:'I', famille:'romain', nom:'Le Légionnaire', categorie:'monstre', rarete:'commune',
     affinite:'force', cout:1, atk:600, def:400, effet:null,
@@ -201,6 +226,18 @@ export const CARTES = [
     effet:{ type:'colosse_romain', txt:'Immunisé aux magies de coût ≤ 2. Gagne +200 ATK par autre Chiffre romain allié.' },
     description:"Mille ans de pierre et de fer que rien n'ébranle.",
     anecdote:"M vient du latin « mille » (1000). Avec seulement sept symboles (I, V, X, L, C, D, M), Rome a tenu ses comptes impériaux pendant plus d'un millénaire grâce aux abaques à cailloux (calculi, d'où vient « calcul »)." },
+
+  { id:'rXX', symbole:'XX', famille:'romain', nom:'Bouclier Prétorien', categorie:'monstre', rarete:'rare',
+    affinite:'strategie', cout:4, atk:1250, def:2050,
+    effet:{ type:'entrave_riposte', txt:'En Défense : inflige Entrave au monstre qui l’attaque.' },
+    description:'Vingt lances verrouillées immobilisent l’imprudent.',
+    anecdote:"La XXe Légion Valeria Victrix était célèbre pour sa discipline en formation murale, capable d’immobiliser des charges entières de cavalerie." },
+
+  { id:'rLXX', symbole:'LXX', famille:'romain', nom:"L'Édit Sénatorial", categorie:'terrain', rarete:'epique',
+    affinite:'strategie', cout:3, atk:null, def:null,
+    effet:{ type:'terrain_agora', txt:'Sceau d’Arène — Agora : tous les monstres gagnent +150 ATK/DEF ; l’avantage d’affinité passe à ×1.65.' },
+    description:'La loi du Sénat amplifie chaque choc stratégique.',
+    anecdote:"Soixante-dix (LXX) évoque la Septante d’Alexandrie, grande traduction antique où soixante-dix érudits unirent leurs savoirs dans la même agora." },
 
   /* ==================== KANJIS (10) ==================== */
   { id:'k-hi', symbole:'火', famille:'kanji', nom:"L'Étincelle", categorie:'monstre', rarete:'commune',
@@ -259,6 +296,24 @@ export const CARTES = [
     description:"Maître des nuées, né de la foudre et de l'encre.",
     anecdote:"龍 (ryū) est la forme traditionnelle du dragon oriental, symbole de sagesse, de pluie bienfaisante et de noblesse. En calligraphie japonaise, tracer 龍 d'un seul élan est une véritable épreuve de maîtrise." },
 
+  { id:'k-koori', symbole:'氷', famille:'kanji', nom:'Le Givre Éternel', categorie:'magie', rarete:'rare',
+    affinite:'vitesse', cout:2, atk:null, def:null,
+    effet:{ type:'applique_entrave', txt:'Inflige -300 ATK et Entrave à un monstre adverse (bloqué pour son prochain tour).' },
+    description:'Un souffle glacé fige l’élan du combattant.',
+    anecdote:"Le kanji 氷 (kōri, la glace) ajoute un simple trait d’éclat cristallin au caractère de l’eau 水, montrant comment l’eau se fige." },
+
+  { id:'k-eniki', symbole:'炎域', famille:'kanji', nom:"Brasier d'Encre", categorie:'terrain', rarete:'epique',
+    affinite:'force', cout:3, atk:null, def:null,
+    effet:{ type:'terrain_brasier', txt:'Sceau d’Arène — Brasier : Force +350 ATK ; 200 PV de brûlure en fin de tour si vous contrôlez un Force.' },
+    description:'Tout le champ de bataille s’embrase sous les cendres.',
+    anecdote:"En associant 炎 (flamme) et 域 (domaine), 炎域 désigne un territoire ardent où seule la puissance brute dicte sa loi." },
+
+  { id:'k-kageiki', symbole:'影域', famille:'kanji', nom:"Sanctuaire d'Ombre", categorie:'terrain', rarete:'epique',
+    affinite:'strategie', cout:3, atk:null, def:null,
+    effet:{ type:'terrain_ombre', txt:'Sceau d’Arène — Ombre : Stratégie +400 DEF ; avec une carte posée, vos monstres résistent aux sorts directs.' },
+    description:'Les pièges tissent un voile impénétrable autour des alliés.',
+    anecdote:"Dans les arts du ninjutsu et du théâtre d’ombres japonais, maîtriser le terrain (域) permet de rendre toute frappe directe caduque." },
+
   /* ==================== LETTRES GRECQUES (10) ==================== */
   { id:'gAL', symbole:'α', famille:'grec', nom:"L'Alpha", categorie:'monstre', rarete:'commune',
     affinite:'vitesse', cout:1, atk:550, def:450, effet:null,
@@ -316,7 +371,25 @@ export const CARTES = [
     affinite:'force', cout:6, atk:null, def:null,
     effet:{ type:'destruction_apex', txt:'Détruit le monstre le plus puissant de chaque camp.' },
     description:'Toute chose a une fin.',
-    anecdote:"Oméga ferme l'alphabet grec comme alpha l'ouvre — d'où l'expression « l'alpha et l'oméga », le début et la fin. En physique, Ω mesure la résistance électrique ; en cosmologie, la densité de l'univers." }
+    anecdote:"Oméga ferme l'alphabet grec comme alpha l'ouvre — d'où l'expression « l'alpha et l'oméga », le début et la fin. En physique, Ω mesure la résistance électrique ; en cosmologie, la densité de l'univers." },
+
+  { id:'gBET', symbole:'Β', famille:'grec', nom:"L'Harmonie Bêta", categorie:'monstre', rarete:'commune',
+    affinite:'strategie', cout:2, atk:650, def:1100,
+    effet:{ type:'regen_allie', txt:'À l’invocation : confère Régénération (+250 PV/tour) à un monstre allié.' },
+    description:'La deuxième note accorde et soigne la ligne de front.',
+    anecdote:"Bêta (Β) vient du phénicien beth et donne la deuxième place de l’alphabet grec. En biologie comme en physique, les ondes bêta rythment l’éveil et la concentration." },
+
+  { id:'gGAM', symbole:'Γ', famille:'grec', nom:'Le Gamma', categorie:'monstre', rarete:'rare',
+    affinite:'strategie', cout:4, atk:1550, def:1550,
+    effet:{ type:'sceau_invocation', txt:'À l’invocation : applique Sceau (2 tours) à un monstre adverse.' },
+    description:'Un angle droit tranche net les pouvoirs adverses.',
+    anecdote:"Gamma (Γ) évoque l’équerre des bâtisseurs grecs et désigne en mathématiques une fonction fondamentale qui prolonge les factorielles." },
+
+  { id:'gRHO', symbole:'Ρ', famille:'grec', nom:'Vortex Véloce', categorie:'terrain', rarete:'epique',
+    affinite:'vitesse', cout:3, atk:null, def:null,
+    effet:{ type:'terrain_vortex', txt:'Sceau d’Arène — Vortex : les monstres Vitesse coûtent 1 Encre de moins (min 1) et gagnent +250 ATK.' },
+    description:'Un courant fulgurant accélère chaque invocation.',
+    anecdote:"Rhô (Ρ) symbolise en physique la densité d’un fluide ou d’un flux en mouvement, inspirant l’élan tourbillonnant du duel." }
 ];
 
 export function getCardById(id){
@@ -348,7 +421,7 @@ export function buildCarte(c){
         </div>
         <div class="c-name${c.nom.length>15?' long':''}">${c.nom}</div>
         <div class="c-art">
-          <span class="c-sym">${c.symbole}</span>
+          <span class="c-sym${c.symbole.length>=2?' multi':''}">${c.symbole}</span>
           <span class="c-tag">${FAMILLES[c.famille]}</span>
           ${monFx}
         </div>
@@ -391,11 +464,13 @@ export function openCollection(){
   const s = $('#scr5');
   s.classList.remove('gone'); s.classList.add('live');
   whoosh(.08); tap();
+  playMusicScene('collection');
 }
 export function closeCollection(){
   const s = $('#scr5');
   s.classList.add('gone'); s.classList.remove('live');
   tap();
+  playMusicScene('menu');
 }
 export function isCollectionOpen(){ return !$('#scr5').classList.contains('gone'); }
 

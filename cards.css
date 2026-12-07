@@ -113,9 +113,13 @@
 .rar-legendaire .c-art{border-color:rgba(251,191,36,.45);
   background:radial-gradient(circle at center, rgba(251,191,36,.12) 0%, rgba(0,0,0,.5) 100%)}
 .c-sym{font-size:2.45em;line-height:1;color:#f8fafc;text-shadow:0 .2em .6em rgba(0,0,0,.9)}
+.c-sym.multi{font-size:1.75em;letter-spacing:.03em}
 .fam-nombre .c-sym,.fam-lettre .c-sym,.fam-romain .c-sym{font-family:var(--disp)}
 .fam-kanji .c-sym{font-family:var(--kanji);font-size:2.65em}
+.fam-kanji .c-sym.multi{font-size:1.85em}
 .fam-grec .c-sym{font-family:Georgia,'Times New Roman',serif}
+.cat-terrain .c-face{background:linear-gradient(155deg,#18282b 0%,#121a22 58%,#0d1118 100%)}
+.cat-terrain .c-art{border-color:rgba(52,211,153,.4);background:radial-gradient(circle at center, rgba(16,185,129,.14) 0%, rgba(0,0,0,.48) 100%)}
 .c-tag{margin-top:.22em;font:600 .55em var(--ui);letter-spacing:.11em;text-transform:uppercase;
   color:var(--gold);opacity:.85}
 .c-fx-tag{margin-top:.22em;padding:.08em .45em;border-radius:999px;display:inline-flex;align-items:center;gap:.25em;

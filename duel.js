@@ -1,16 +1,16 @@
 /* ============================================================
    duel.js — Moteur de Duel YORI (10 adversaires, portraits combat,
    Shifumi rythmé, arène pleine largeur, règle 1er tour, prévisu combat)
-   Pierre Valdeze × Qwen Studio
+   Pierre Valdeze × Google AI Studio
    ============================================================ */
-import { tap, whoosh, bell, cardSummon, hitImpact, fanfare, shifumiBeat } from './audio.js';
+import { tap, whoosh, bell, cardSummon, cardDestroy, hitImpact, fanfare, shifumiBeat, playMusicScene, ascensionBoom, statusApply } from './audio.js';
 import {
   AFFINITES, FAMILLES, RARETES, CATS, PV_JOUEUR, ANCRE_MAX,
   MULT_FORT, MULT_FAIBLE, getCardById, buildCarte
 } from './cards.js';
 import { svgIcon, SVG_PORTRAITS } from './icons.js';
 import { STARTER_DECK_IDS, OPPONENTS, getOpponentById } from './opponents.js';
-import { spawnArenaImpact, syncArenaFxSize } from './particles.js';
+import { spawnArenaImpact, spawnShockwave, spawnSlashTrail, syncArenaFxSize } from './particles.js';
 
 const $ = s => document.querySelector(s);
 
@@ -52,13 +52,113 @@ const G = {
   turn: 1,
   firstTurnMatch: true, // Seul le tout premier tour du 1er joueur interdit l'attaque
   shifumiAnimating: false,
+  busyCombat: false,
   paused: false,
   targetMode: null,
   selectedAttackerSlot: null,
   pendingConfirmAction: null,
+  fieldSeal: null, // { card, ownerSide }
   player: null,
   enemy: null
 };
+
+/* ---------- Compteur PV animé & traînée rouge ---------- */
+const hpShown = { player: PV_JOUEUR, enemy: PV_JOUEUR };
+const hpTarget = { player: PV_JOUEUR, enemy: PV_JOUEUR };
+const hpRaf = { player: null, enemy: null };
+const hpHurtTimers = { player: null, enemy: null };
+
+function setHpText(sideKey, val){
+  const el = $(sideKey === 'enemy' ? '#enemyHpTxt' : '#playerHpTxt');
+  if(el) el.innerHTML = Math.max(0, Math.round(val)) + ' <em>/ ' + PV_JOUEUR + ' PV</em>';
+}
+
+function resetHpVisuals(){
+  ['player', 'enemy'].forEach(sk => {
+    if(hpRaf[sk]){ cancelAnimationFrame(hpRaf[sk]); hpRaf[sk] = null; }
+    if(hpHurtTimers[sk]){ clearTimeout(hpHurtTimers[sk]); hpHurtTimers[sk] = null; }
+    hpShown[sk] = PV_JOUEUR;
+    hpTarget[sk] = PV_JOUEUR;
+    const txt = $(sk === 'enemy' ? '#enemyHpTxt' : '#playerHpTxt');
+    const bar = $(sk === 'enemy' ? '#enemyHpBar' : '#playerHpBar');
+    const trail = $(sk === 'enemy' ? '#enemyHpTrail' : '#playerHpTrail');
+    const hud = getAvatarTargetEl(sk);
+    txt?.classList.remove('hp-hurt');
+    hud?.classList.remove('hit-pulse');
+    if(bar) bar.style.width = '100%';
+    if(trail){
+      trail.style.transition = 'none';
+      trail.style.width = '100%';
+      void trail.offsetWidth;
+      trail.style.transition = '';
+    }
+    setHpText(sk, PV_JOUEUR);
+  });
+}
+
+function animateHpRoll(sideKey, targetVal){
+  if(hpRaf[sideKey]){ cancelAnimationFrame(hpRaf[sideKey]); hpRaf[sideKey] = null; }
+  const startVal = hpShown[sideKey];
+  if(Math.abs(targetVal - startVal) < 1){
+    hpShown[sideKey] = targetVal;
+    setHpText(sideKey, targetVal);
+    return;
+  }
+  const startTime = performance.now();
+  const duration = 560;
+  const tick = now => {
+    const t = Math.min(1, (now - startTime) / duration);
+    const ease = 1 - Math.pow(1 - t, 3);
+    hpShown[sideKey] = startVal + (targetVal - startVal) * ease;
+    setHpText(sideKey, hpShown[sideKey]);
+    if(t < 1){
+      hpRaf[sideKey] = requestAnimationFrame(tick);
+    } else {
+      hpShown[sideKey] = targetVal;
+      setHpText(sideKey, targetVal);
+      hpRaf[sideKey] = null;
+    }
+  };
+  hpRaf[sideKey] = requestAnimationFrame(tick);
+}
+
+function syncSideHpVisual(sideKey, rawHp){
+  const clamped = Math.max(0, rawHp);
+  const pct = Math.max(0, clamped / PV_JOUEUR * 100) + '%';
+  const bar = $(sideKey === 'enemy' ? '#enemyHpBar' : '#playerHpBar');
+  const trail = $(sideKey === 'enemy' ? '#enemyHpTrail' : '#playerHpTrail');
+  if(bar) bar.style.width = pct;
+  if(trail){
+    if(clamped > hpTarget[sideKey]){
+      trail.style.transition = 'width .25s ease';
+    } else {
+      trail.style.transition = '';
+    }
+    trail.style.width = pct;
+  }
+
+  if(clamped !== hpTarget[sideKey]){
+    const delta = clamped - hpTarget[sideKey];
+    hpTarget[sideKey] = clamped;
+    if(delta < 0){
+      const txt = $(sideKey === 'enemy' ? '#enemyHpTxt' : '#playerHpTxt');
+      const hud = getAvatarTargetEl(sideKey);
+      txt?.classList.remove('hp-hurt');
+      hud?.classList.remove('hit-pulse');
+      void txt?.offsetWidth;
+      txt?.classList.add('hp-hurt');
+      hud?.classList.add('hit-pulse');
+      if(hpHurtTimers[sideKey]) clearTimeout(hpHurtTimers[sideKey]);
+      hpHurtTimers[sideKey] = setTimeout(() => {
+        txt?.classList.remove('hp-hurt');
+        hud?.classList.remove('hit-pulse');
+      }, 460);
+    }
+    animateHpRoll(sideKey, clamped);
+  } else if(!hpRaf[sideKey]){
+    setHpText(sideKey, clamped);
+  }
+}
 
 function makeSideState(nom, deckIds){
   return {
@@ -88,7 +188,9 @@ function createCardInstance(cardId){
     toggledTurn: 0,
     shielded: false,
     doubleAttack: false,
-    faceDown: false
+    faceDown: false,
+    ascended: false,
+    statuses: { brulure: 0, entrave: 0, sceau: 0, regen: 0 }
   };
 }
 
@@ -130,11 +232,76 @@ function bindPortraitFallback(container){
   }, { once:true });
 }
 
-/* ---------- calculs de règles ---------- */
+/* ---------- calculs de règles, synergies & états ---------- */
+function getFamilySynergies(sideKey){
+  const side = G[sideKey];
+  const counts = { nombre:0, lettre:0, romain:0, kanji:0, grec:0 };
+  if(!side) return { counts, list:[], atk:{}, def:{}, inkBonus:0, spellDiscount:0, surplusShield:0, burnOnWin:0 };
+
+  side.front.forEach(m => {
+    if(m && counts[m.famille] !== undefined) counts[m.famille]++;
+  });
+
+  const atk = { nombre:0, lettre:0, romain:0, kanji:0, grec:0 };
+  const def = { nombre:0, lettre:0, romain:0, kanji:0, grec:0 };
+  const list = [];
+  let inkBonus = 0;
+  let spellDiscount = 0;
+  let surplusShield = 0;
+  let burnOnWin = 0;
+
+  if(counts.nombre >= 2){
+    const t3 = counts.nombre >= 3;
+    atk.nombre = t3 ? 400 : 200;
+    if(t3) inkBonus += 1;
+    list.push({ fam:'nombre', tier: t3 ? 3 : 2, label:`Chiffres ×${counts.nombre}`, fx: t3 ? '+400 ATK · +1 Encre' : '+200 ATK' });
+  }
+  if(counts.lettre >= 2){
+    const t3 = counts.lettre >= 3;
+    atk.lettre = t3 ? 350 : 150;
+    def.lettre = t3 ? 350 : 150;
+    list.push({ fam:'lettre', tier: t3 ? 3 : 2, label:`Lettres ×${counts.lettre}`, fx: t3 ? '+350 ATK/DEF' : '+150 ATK/DEF' });
+  }
+  if(counts.romain >= 2){
+    const t3 = counts.romain >= 3;
+    def.romain = t3 ? 500 : 250;
+    if(t3) surplusShield = 150;
+    list.push({ fam:'romain', tier: t3 ? 3 : 2, label:`Romains ×${counts.romain}`, fx: t3 ? '+500 DEF · -150 surplus' : '+250 DEF' });
+  }
+  if(counts.kanji >= 2){
+    const t3 = counts.kanji >= 3;
+    atk.kanji = t3 ? 350 : 200;
+    if(t3) burnOnWin = 200;
+    list.push({ fam:'kanji', tier: t3 ? 3 : 2, label:`Kanjis ×${counts.kanji}`, fx: t3 ? '+350 ATK · +200 PV brûlure' : '+200 ATK' });
+  }
+  if(counts.grec >= 2){
+    const t3 = counts.grec >= 3;
+    atk.grec = 150;
+    def.grec = 200;
+    if(t3) spellDiscount = 1;
+    list.push({ fam:'grec', tier: t3 ? 3 : 2, label:`Grecs ×${counts.grec}`, fx: t3 ? '+150/+200 · -1 Magie' : '+150 ATK/+200 DEF' });
+  }
+
+  return { counts, list, atk, def, inkBonus, spellDiscount, surplusShield, burnOnWin };
+}
+
 function getEffectiveCost(sideKey, card){
   const side = G[sideKey];
-  const hasPhi = side.front.some(m => m && m.effet?.type === 'harmonie_dor');
-  return hasPhi ? Math.max(1, card.cout - 1) : card.cout;
+  let cost = card.cout;
+  const hasPhi = side.front.some(m => m && !m.statuses?.sceau && m.effet?.type === 'harmonie_dor');
+  if(hasPhi) cost -= 1;
+  if(G.fieldSeal?.card.effet?.type === 'terrain_vortex' && card.categorie === 'monstre' && card.affinite === 'vitesse'){
+    cost -= 1;
+  }
+  const syn = getFamilySynergies(sideKey);
+  if(syn.spellDiscount > 0 && (card.categorie === 'magie' || card.categorie === 'evenement')){
+    cost -= syn.spellDiscount;
+  }
+  return Math.max(1, cost);
+}
+
+function getAscensionCost(sideKey, card){
+  return Math.max(1, getEffectiveCost(sideKey, card) - 3);
 }
 
 function getEffectiveAtk(sideKey, slotIdx){
@@ -142,27 +309,54 @@ function getEffectiveAtk(sideKey, slotIdx){
   const inst = side.front[slotIdx];
   if(!inst) return 0;
   let atk = inst.currentAtk + inst.tempAtkBonus;
+  const sealed = (inst.statuses?.sceau || 0) > 0;
 
-  if(inst.effet?.type === 'charge_bonus' && inst.summonedTurn === G.turn){
-    atk += 250;
+  if(!sealed){
+    if(inst.effet?.type === 'charge_bonus' && inst.summonedTurn === G.turn) atk += 250;
+    if(inst.effet?.type === 'solo_chiffre'){
+      const otherDigits = side.front.some((m, i) => i !== slotIdx && m && m.famille === 'nombre');
+      if(!otherDigits) atk += 300;
+    }
+    if(inst.effet?.type === 'somme_alliee'){
+      const others = side.front.filter((m, i) => i !== slotIdx && m).length;
+      atk += others * 200;
+    }
+    if(inst.effet?.type === 'colosse_romain'){
+      const otherRomans = side.front.filter((m, i) => i !== slotIdx && m && m.famille === 'romain').length;
+      atk += otherRomans * 200;
+    }
   }
-  if(inst.effet?.type === 'solo_chiffre'){
-    const otherDigits = side.front.some((m, i) => i !== slotIdx && m && m.famille === 'nombre');
-    if(!otherDigits) atk += 300;
-  }
-  if(inst.effet?.type === 'somme_alliee'){
-    const others = side.front.filter((m, i) => i !== slotIdx && m).length;
-    atk += others * 200;
-  }
-  if(inst.effet?.type === 'colosse_romain'){
-    const otherRomans = side.front.filter((m, i) => i !== slotIdx && m && m.famille === 'romain').length;
-    atk += otherRomans * 200;
-  }
+
+  const sealType = G.fieldSeal?.card.effet?.type;
+  if(sealType === 'terrain_brasier' && inst.affinite === 'force') atk += 350;
+  if(sealType === 'terrain_vortex' && inst.affinite === 'vitesse') atk += 250;
+  if(sealType === 'terrain_agora') atk += 150;
+
+  const syn = getFamilySynergies(sideKey);
+  atk += syn.atk[inst.famille] || 0;
+
   return Math.max(0, atk);
+}
+
+function getEffectiveDef(sideKey, slotIdx){
+  const side = G[sideKey];
+  const inst = side.front[slotIdx];
+  if(!inst) return 0;
+  let def = inst.currentDef;
+
+  const sealType = G.fieldSeal?.card.effet?.type;
+  if(sealType === 'terrain_ombre' && inst.affinite === 'strategie') def += 400;
+  if(sealType === 'terrain_agora') def += 150;
+
+  const syn = getFamilySynergies(sideKey);
+  def += syn.def[inst.famille] || 0;
+
+  return Math.max(0, def);
 }
 
 function isMonsterReadyToAttack(inst){
   if(!inst || inst.posture !== 'atk') return false;
+  if(inst.statuses?.entrave > 0) return false;
   // Règle révisée : au tout début du duel (1er tour du 1er joueur),
   // aucun monstre ne peut attaquer tant que l'adversaire n'a pas encore joué.
   if(G.firstTurnMatch) return false;
@@ -174,14 +368,26 @@ function hasAnyReadyAttacker(sideKey){
   return G[sideKey].front.some(isMonsterReadyToAttack);
 }
 
-function getAffinityResult(attAff, defAff){
-  if(AFFINITES[attAff]?.bat === defAff) return { mult: MULT_FORT, tag: 'crit' };
+function getAffinityResult(attAff, defAff, attInst = null){
+  if(attInst?.statuses?.sceau > 0) return { mult: 1, tag: 'normal' };
+  const strongMult = G.fieldSeal?.card.effet?.type === 'terrain_agora' ? 1.65 : MULT_FORT;
+  if(AFFINITES[attAff]?.bat === defAff) return { mult: strongMult, tag: 'crit' };
   if(AFFINITES[defAff]?.bat === attAff) return { mult: MULT_FAIBLE, tag: 'weak' };
   return { mult: 1, tag: 'normal' };
 }
 
-function isImmuneToSpell(targetMonster, spellCard){
-  return targetMonster.effet?.type === 'colosse_romain' && spellCard.cout <= 2;
+function isImmuneToSpell(targetMonster, spellCard, targetSideKey = null){
+  const sealed = (targetMonster.statuses?.sceau || 0) > 0;
+  if(!sealed && targetMonster.effet?.type === 'colosse_romain' && spellCard.cout <= 2) return true;
+  if(
+    G.fieldSeal?.card.effet?.type === 'terrain_ombre' &&
+    targetSideKey &&
+    G[targetSideKey]?.back.some(c => c !== null) &&
+    ['degats_monstre', 'souffle_celeste', 'applique_entrave', 'applique_sceau'].includes(spellCard.effet?.type)
+  ){
+    return true;
+  }
+  return false;
 }
 
 /* ---------- helpers d'interface & FX ---------- */
@@ -296,22 +502,27 @@ function closeOpponentDetail(){
 function showLobby(){
   duelGen++;
   G.inLobby = true;
+  G.busyCombat = false;
   G.phase = 'LOBBY';
   G.targetMode = null;
   G.selectedAttackerSlot = null;
+  G.fieldSeal = null;
+  resetHpVisuals();
   closeAllDuelModals();
   $('#arenaBoard').classList.add('hidden');
   $('#duelLobby').classList.remove('hidden');
+  playMusicScene('lobby');
 }
 
 /* ---------- rendu complet du plateau ---------- */
 function renderFieldCardNode(inst, sideKey, idx){
   const cardView = buildCarte(inst);
   const atk = getEffectiveAtk(sideKey, idx);
+  const def = getEffectiveDef(sideKey, idx);
   const atkEl = cardView.querySelector('.c-atk b');
   const defEl = cardView.querySelector('.c-def b');
   if(atkEl) atkEl.textContent = atk;
-  if(defEl) defEl.textContent = inst.currentDef;
+  if(defEl) defEl.textContent = def;
   return cardView;
 }
 
@@ -320,11 +531,11 @@ function buildCombatPreviewEl(attSideKey, attSlot, defSideKey, defSlot, defInst)
   if(!att || !defInst) return null;
 
   const baseAtk = getEffectiveAtk(attSideKey, attSlot);
-  const { mult } = getAffinityResult(att.affinite, defInst.affinite);
+  const { mult, tag } = getAffinityResult(att.affinite, defInst.affinite, att);
   const attPow = Math.round(baseAtk * mult);
   const defVal = defInst.posture === 'atk'
     ? getEffectiveAtk(defSideKey, defSlot)
-    : defInst.currentDef;
+    : getEffectiveDef(defSideKey, defSlot);
 
   let cls = 'win';
   let resTxt = defInst.posture === 'atk' ? 'VAINCU' : 'BRISÉ';
@@ -339,7 +550,7 @@ function buildCombatPreviewEl(attSideKey, attSlot, defSideKey, defSlot, defInst)
     resTxt = 'DÉFAITE';
   }
 
-  const multTag = mult === MULT_FORT ? ' (×1.5)' : (mult === MULT_FAIBLE ? ' (×0.75)' : '');
+  const multTag = tag === 'crit' ? ` (×${mult})` : (tag === 'weak' ? ' (×0.75)' : '');
   const el = document.createElement('div');
   el.className = `combat-preview ${cls}`;
   el.innerHTML = `
@@ -401,6 +612,25 @@ function renderRow(sel, arr, sideKey, isBack){
           badge.textContent = 'θ';
           slot.appendChild(badge);
         }
+
+        /* Badges d'états altérés (Brûlure, Entrave, Sceau, Régénération) */
+        const activeStatuses = [
+          { key:'brulure', label:'Brûlure', val: inst.statuses?.brulure || 0 },
+          { key:'entrave', label:'Entrave', val: inst.statuses?.entrave || 0 },
+          { key:'sceau',   label:'Sceau',   val: inst.statuses?.sceau || 0 },
+          { key:'regen',   label:'Régén',   val: (inst.statuses?.regen > 0 || (!inst.statuses?.sceau && inst.effet?.type === 'regen_self')) ? 1 : 0 }
+        ].filter(s => s.val > 0);
+        if(activeStatuses.length){
+          const wrap = document.createElement('div');
+          wrap.className = 'slot-statuses';
+          activeStatuses.forEach(s => {
+            const sb = document.createElement('span');
+            sb.className = `status-badge ${s.key}`;
+            sb.innerHTML = `${svgIcon(s.key)}<span>${s.label}</span>`;
+            wrap.appendChild(sb);
+          });
+          slot.appendChild(wrap);
+        }
       }
     } else {
       slot.addEventListener('click', () => {
@@ -429,6 +659,9 @@ function isSlotValidTarget(sideKey, isBack, idx, inst){
   if(!G.targetMode) return false;
   if(G.targetMode.kind === 'summon_front'){
     return sideKey === 'player' && !isBack && inst === null;
+  }
+  if(G.targetMode.kind === 'ascension_sacrifice'){
+    return sideKey === 'player' && !isBack && inst !== null;
   }
   if(G.targetMode.kind === 'set_back'){
     return sideKey === 'player' && isBack && inst === null;
@@ -495,10 +728,8 @@ function renderHud(){
   $('#enemyName').textContent = G.opponent.nom;
   $('#enemySpecLabel').textContent = 'Encre';
 
-  $('#enemyHpBar').style.width  = Math.max(0, G.enemy.hp / PV_JOUEUR * 100) + '%';
-  $('#playerHpBar').style.width = Math.max(0, G.player.hp / PV_JOUEUR * 100) + '%';
-  $('#enemyHpTxt').innerHTML  = Math.max(0, G.enemy.hp)  + ' <em>/ ' + PV_JOUEUR + ' PV</em>';
-  $('#playerHpTxt').innerHTML = Math.max(0, G.player.hp) + ' <em>/ ' + PV_JOUEUR + ' PV</em>';
+  syncSideHpVisual('enemy', G.enemy.hp);
+  syncSideHpVisual('player', G.player.hp);
 
   renderInkRow('#enemyInk', '#enemyInkCount', G.enemy.ink);
   renderInkRow('#playerInk', '#playerInkCount', G.player.ink);
@@ -540,6 +771,34 @@ function renderHud(){
     endBtn.disabled = true;
     endBtn.textContent = G.activeSide === 'enemy' ? 'TOUR ADV...' : 'FIN TOUR';
   }
+
+  /* Synergies typographiques des deux camps */
+  [['enemy', '#enemySynergies'], ['player', '#playerSynergies']].forEach(([sk, sel]) => {
+    const box = $(sel);
+    if(!box) return;
+    const syn = getFamilySynergies(sk);
+    box.innerHTML = '';
+    syn.list.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'syn-line' + (item.tier === 3 ? ' tier3' : '');
+      row.innerHTML = `<span class="syn-name">${item.label}</span><span class="syn-fx">${item.fx}</span>`;
+      box.appendChild(row);
+    });
+  });
+
+  /* Sceau de Terrain actif */
+  const sealBtn = $('#fieldSealBtn');
+  const sealName = $('#fieldSealName');
+  if(sealBtn && sealName){
+    sealBtn.classList.remove('empty', 'seal-force', 'seal-vitesse', 'seal-strategie');
+    if(G.fieldSeal){
+      sealBtn.classList.add(`seal-${G.fieldSeal.card.affinite}`);
+      sealName.textContent = `${G.fieldSeal.card.symbole} · ${G.fieldSeal.card.nom}`;
+    } else {
+      sealBtn.classList.add('empty');
+      sealName.textContent = 'Aucun Sceau';
+    }
+  }
 }
 
 function renderAll(){
@@ -558,9 +817,11 @@ function startMatchWithOpponent(oppId){
   G.opponent = getOpponentById(oppId);
   G.inLobby = false;
   duelGen++;
+  G.busyCombat = false;
   G.paused = false;
   G.targetMode = null;
   G.selectedAttackerSlot = null;
+  G.fieldSeal = null;
 
   G.player = makeSideState('Vous (Scribe)', STARTER_DECK_IDS);
   G.enemy = makeSideState(G.opponent.nom, G.opponent.deck);
@@ -572,12 +833,14 @@ function startMatchWithOpponent(oppId){
   $('#duelLobby').classList.add('hidden');
   $('#arenaBoard').classList.remove('hidden');
   syncArenaFxSize();
+  resetHpVisuals();
 
   $('#pauseOppSub').textContent = `Duel en cours — ${G.opponent.nom}`;
   renderAll();
   setBanner(`Shifumi d’ouverture contre ${G.opponent.nom}…`);
   openShifumi();
   whoosh(.08);
+  playMusicScene(G.opponent.isBoss ? 'boss' : 'duel');
 }
 
 function setShifumiButtonsEnabled(enabled){
@@ -694,7 +957,89 @@ function beginAfterShifumi(){
   }
 }
 
-/* ---------- Déroulement des tours ---------- */
+/* ---------- Déroulement des tours & effets périodiques ---------- */
+function processStartOfTurnEffects(sideKey){
+  const side = G[sideKey];
+  if(!side) return;
+  const syn = getFamilySynergies(sideKey);
+  if(syn.inkBonus > 0){
+    side.ink = Math.min(ANCRE_MAX, side.ink + syn.inkBonus);
+  }
+
+  let totalHeal = 0;
+  side.front.forEach((m, idx) => {
+    if(!m) return;
+    const hasRegen = (m.statuses?.regen > 0) || (!m.statuses?.sceau && m.effet?.type === 'regen_self');
+    if(hasRegen){
+      const prev = side.hp;
+      side.hp = Math.min(PV_JOUEUR, side.hp + 250);
+      const gained = side.hp - prev;
+      totalHeal += gained;
+      const el = getSlotEl(sideKey, 'front', idx);
+      if(el) spawnFloatingPopup(el, '+250 PV', 'dmg-popup heal');
+    }
+  });
+  if(totalHeal > 0){
+    statusApply('regen');
+    spawnArenaImpact(getAvatarTargetEl(sideKey), '#34d399', 20);
+  }
+}
+
+async function processEndOfTurnEffects(sideKey, gen){
+  const side = G[sideKey];
+  const oppKey = sideKey === 'player' ? 'enemy' : 'player';
+  const opp = G[oppKey];
+  if(!side || !opp) return;
+
+  const burnedOut = [];
+  let burnHp = 0;
+  side.front.forEach((m, idx) => {
+    if(!m) return;
+    if(m.statuses?.brulure > 0){
+      m.currentAtk = Math.max(0, m.currentAtk - 250);
+      m.currentDef = Math.max(0, m.currentDef - 250);
+      burnHp += 200;
+      const el = getSlotEl(sideKey, 'front', idx);
+      if(el){
+        spawnArenaImpact(el, '#f87171', 16);
+        spawnFloatingPopup(el, 'BRÛLURE -250', 'dmg-popup');
+      }
+      if(m.currentAtk <= 0 || (m.posture === 'def' && m.currentDef <= 0)){
+        burnedOut.push(idx);
+      }
+    }
+    if(m.statuses?.entrave > 0) m.statuses.entrave = Math.max(0, m.statuses.entrave - 1);
+    if(m.statuses?.sceau > 0) m.statuses.sceau = Math.max(0, m.statuses.sceau - 1);
+  });
+
+  if(burnHp > 0){
+    side.hp = Math.max(0, side.hp - burnHp);
+    const av = getAvatarTargetEl(sideKey);
+    spawnFloatingPopup(av, `-${burnHp} PV`, 'dmg-popup crit');
+    statusApply('brulure');
+  }
+
+  /* Sceau de Terrain Brasier : 200 PV à l'adversaire si le joueur du tour contrôle un Force */
+  if(G.fieldSeal?.card.effet?.type === 'terrain_brasier' && side.front.some(m => m && m.affinite === 'force')){
+    opp.hp = Math.max(0, opp.hp - 200);
+    const oppAv = getAvatarTargetEl(oppKey);
+    spawnArenaImpact(oppAv, '#f87171', 18);
+    spawnFloatingPopup(oppAv, '-200 PV (Brasier)', 'dmg-popup crit');
+    statusApply('brulure');
+  }
+
+  renderHud();
+  if(burnedOut.length){
+    await Promise.all(burnedOut.map(idx => destroySlotWithFx(sideKey, idx, gen, '#f87171')));
+    if(gen !== duelGen) return;
+  } else if(burnHp > 0){
+    await waitPaused(320, gen);
+    if(gen !== duelGen) return;
+  }
+  renderAll();
+  checkGameOver();
+}
+
 function startPlayerTurn(){
   if(G.phase === 'GAME_OVER') return;
   G.activeSide = 'player';
@@ -708,6 +1053,8 @@ function startPlayerTurn(){
     m.doubleAttack = false;
     m.shielded = false;
   });
+
+  processStartOfTurnEffects('player');
 
   if(G.player.nextTurnBonusInk > 0){
     G.player.ink = Math.min(ANCRE_MAX, G.player.ink + G.player.nextTurnBonusInk);
@@ -784,20 +1131,28 @@ function enterCombatPhase(){
   tap();
 }
 
-function endPlayerTurn(){
-  if(G.activeSide !== 'player' || (G.phase !== 'MAIN' && G.phase !== 'COMBAT')) return;
+async function endPlayerTurn(){
+  if(G.busyCombat || G.activeSide !== 'player' || (G.phase !== 'MAIN' && G.phase !== 'COMBAT')) return;
+  const gen = duelGen;
+  G.busyCombat = true;
   G.targetMode = null;
   G.selectedAttackerSlot = null;
   // Une fois le 1er tour du match écoulé, les invocations peuvent attaquer immédiatement !
   G.firstTurnMatch = false;
-  G.player.ink = Math.min(ANCRE_MAX, G.player.ink + INK_GAIN);
   tap();
+  try {
+    await processEndOfTurnEffects('player', gen);
+  } finally {
+    G.busyCombat = false;
+  }
+  if(gen !== duelGen || G.phase === 'GAME_OVER') return;
+  G.player.ink = Math.min(ANCRE_MAX, G.player.ink + INK_GAIN);
   startEnemyTurn();
 }
 
 /* ---------- Actions du joueur sur les cartes ---------- */
 function onHandCardClick(handIdx){
-  if(G.activeSide !== 'player' || G.phase !== 'MAIN' || G.targetMode) return;
+  if(G.busyCombat || G.activeSide !== 'player' || G.phase !== 'MAIN' || G.targetMode) return;
   const inst = G.player.hand[handIdx];
   if(!inst) return;
   const effCost = getEffectiveCost('player', inst);
@@ -825,6 +1180,26 @@ function onHandCardClick(handIdx){
     });
     btns.appendChild(atkBtn);
     btns.appendChild(defBtn);
+
+    if(inst.cout >= 5){
+      const ascCost = getAscensionCost('player', inst);
+      const hasSacrifice = G.player.front.some(m => m !== null);
+      const canAscend = ascCost <= G.player.ink && hasSacrifice;
+      btns.appendChild(mkActionBtn(`${svgIcon('ascension')}<span>Ascension par Sacrifice (${ascCost} Encre${ascCost > 1 ? 's' : ''}, +300/+300)</span>`, '', !canAscend, () => {
+        closeOverlay('#cardActionOverlay');
+        beginAscensionTarget(handIdx);
+      }));
+    }
+  } else if(inst.categorie === 'terrain'){
+    const hasBack = G.player.back.some(s => s === null);
+    btns.appendChild(mkActionBtn(`${svgIcon('terrain')}<span>Activer le Sceau de Terrain (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, 'primary', !canAfford, () => {
+      closeOverlay('#cardActionOverlay');
+      castSpellFromHand(handIdx);
+    }));
+    btns.appendChild(mkActionBtn(`${svgIcon('trap')}<span>Poser face cachée (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, '', !canAfford || !hasBack, () => {
+      closeOverlay('#cardActionOverlay');
+      beginSetBackTarget(handIdx);
+    }));
   } else {
     const isTrapOnly = inst.effet?.type === 'piege_annule' || inst.effet?.type === 'contre_magie';
     const hasBack = G.player.back.some(s => s === null);
@@ -887,6 +1262,18 @@ function beginSetBackTarget(handIdx){
   setBanner('Choisissez un emplacement arrière face cachée', true);
 }
 
+function beginAscensionTarget(handIdx){
+  const allies = G.player.front.map((s, i) => s !== null ? i : -1).filter(i => i >= 0);
+  if(!allies.length) return;
+  if(allies.length === 1){
+    summonWithAscension('player', handIdx, allies[0], 'atk');
+    return;
+  }
+  G.targetMode = { kind:'ascension_sacrifice', handIdx, posture:'atk' };
+  renderAll();
+  setBanner('Ascension — Touchez le monstre allié à sacrifier', true);
+}
+
 async function summonMonster(sideKey, handIdx, slotIdx, posture){
   const side = G[sideKey];
   const inst = side.hand[handIdx];
@@ -906,11 +1293,79 @@ async function summonMonster(sideKey, handIdx, slotIdx, posture){
   cardSummon();
   renderAll();
   const slotEl = getSlotEl(sideKey, 'front', slotIdx);
-  spawnArenaImpact(slotEl, AFF_STYLE[inst.affinite].color, 14);
+  if(slotEl){
+    const affCol = AFF_STYLE[inst.affinite].color;
+    slotEl.classList.add('summon-pop');
+    spawnShockwave(slotEl, affCol, 58);
+    spawnArenaImpact(slotEl, affCol, 18);
+    setTimeout(() => slotEl.classList.remove('summon-pop'), 360);
+  }
   setBanner(`${side.nom} invoque ${inst.nom} en ${posture === 'atk' ? 'Attaque' : 'Défense'} !`);
 
   await resolveOnSummonEffect(sideKey, slotIdx, inst);
   checkGameOver();
+}
+
+async function summonWithAscension(sideKey, handIdx, sacSlotIdx, posture = 'atk'){
+  const gen = duelGen;
+  const side = G[sideKey];
+  const inst = side.hand[handIdx];
+  const sac = side.front[sacSlotIdx];
+  if(!inst || !sac) return;
+  const ascCost = getAscensionCost(sideKey, inst);
+  if(side.ink < ascCost) return;
+
+  G.targetMode = null;
+  await destroySlotWithFx(sideKey, sacSlotIdx, gen, '#fbbf24');
+  if(gen !== duelGen) return;
+
+  side.ink -= ascCost;
+  side.hand.splice(handIdx, 1);
+  inst.posture = posture;
+  inst.summonedTurn = G.turn;
+  inst.attackedCount = 0;
+  inst.toggledTurn = G.turn;
+  inst.ascended = true;
+  inst.currentAtk += 300;
+  inst.currentDef += 300;
+  if(sac.famille === inst.famille){
+    inst.currentAtk += 200;
+  }
+  if(inst.effet?.type === 'ascension_fury'){
+    inst.currentAtk += 400;
+    inst.doubleAttack = true;
+  }
+  side.front[sacSlotIdx] = inst;
+
+  ascensionBoom();
+  renderAll();
+  const slotEl = getSlotEl(sideKey, 'front', sacSlotIdx);
+  if(slotEl){
+    slotEl.classList.add('summon-pop');
+    spawnShockwave(slotEl, '#fbbf24', 92);
+    spawnArenaImpact(slotEl, '#fbbf24', 32);
+    spawnFloatingPopup(slotEl, 'ASCENSION !', 'crit-callout crit');
+    setTimeout(() => slotEl.classList.remove('summon-pop'), 380);
+  }
+  setBanner(`${side.nom} accomplit une Ascension : ${sac.nom} s’élève en ${inst.nom} !`);
+
+  await resolveOnSummonEffect(sideKey, sacSlotIdx, inst);
+  checkGameOver();
+}
+
+function activateTerrainSeal(sideKey, inst){
+  if(G.fieldSeal){
+    G[G.fieldSeal.ownerSide].graveyard.push(G.fieldSeal.card);
+  }
+  G.fieldSeal = { card: inst, ownerSide: sideKey };
+  ascensionBoom();
+  const sealBtn = $('#fieldSealBtn');
+  if(sealBtn){
+    spawnShockwave(sealBtn, AFF_STYLE[inst.affinite].color, 72);
+    spawnArenaImpact(sealBtn, AFF_STYLE[inst.affinite].color, 24);
+  }
+  setBanner(`Sceau d’Arène activé : ${inst.symbole} · ${inst.nom} !`);
+  renderAll();
 }
 
 function setBackCard(sideKey, handIdx, slotIdx){
@@ -933,10 +1388,18 @@ function setBackCard(sideKey, handIdx, slotIdx){
 
 /* ---------- Clics sur le plateau (avant & arrière) ---------- */
 function onFrontSlotClick(sideKey, idx){
+  if(G.busyCombat) return;
   const inst = G[sideKey].front[idx];
 
   if(G.targetMode?.kind === 'summon_front' && sideKey === 'player' && !inst){
     summonMonster('player', G.targetMode.handIdx, idx, G.targetMode.posture);
+    return;
+  }
+
+  if(G.targetMode?.kind === 'ascension_sacrifice' && sideKey === 'player' && inst){
+    const mode = G.targetMode;
+    G.targetMode = null;
+    summonWithAscension('player', mode.handIdx, idx, mode.posture);
     return;
   }
 
@@ -950,9 +1413,11 @@ function onFrontSlotClick(sideKey, idx){
   if(G.activeSide === 'player' && G.phase === 'COMBAT'){
     if(sideKey === 'player' && inst){
       if(!isMonsterReadyToAttack(inst)){
-        setBanner(G.firstTurnMatch
-          ? 'Au 1er tour du match, ce monstre ne peut pas encore attaquer.'
-          : 'Ce monstre ne peut pas attaquer maintenant.');
+        setBanner(inst.statuses?.entrave > 0
+          ? `${inst.nom} est Entravé et ne peut pas attaquer ce tour.`
+          : (G.firstTurnMatch
+            ? 'Au 1er tour du match, ce monstre ne peut pas encore attaquer.'
+            : 'Ce monstre ne peut pas attaquer maintenant.'));
         inspectCard(inst);
         return;
       }
@@ -979,12 +1444,12 @@ function onFrontSlotClick(sideKey, idx){
   }
 
   if(G.activeSide === 'player' && G.phase === 'MAIN' && sideKey === 'player' && inst && !G.targetMode){
-    const canToggle = inst.summonedTurn < G.turn && inst.toggledTurn < G.turn;
+    const canToggle = inst.summonedTurn < G.turn && inst.toggledTurn < G.turn && !(inst.statuses?.entrave > 0);
     const preview = $('#actionCardPreview');
     preview.innerHTML = '';
     preview.appendChild(renderFieldCardNode(inst, 'player', idx));
     $('#actionCardName').textContent = `${inst.symbole} • ${inst.nom}`;
-    $('#actionCardInfo').textContent = `Posture : ${inst.posture === 'atk' ? 'Attaque' : 'Défense'} · ${getEffectiveAtk('player', idx)} ATK / ${inst.currentDef} DEF`;
+    $('#actionCardInfo').textContent = `Posture : ${inst.posture === 'atk' ? 'Attaque' : 'Défense'} · ${getEffectiveAtk('player', idx)} ATK / ${getEffectiveDef('player', idx)} DEF`;
     $('#actionCardFx').textContent = inst.effet ? inst.effet.txt : inst.description;
 
     const btns = $('#actionButtons');
@@ -1065,11 +1530,12 @@ function canCastSpell(sideKey, card, alreadyPaid = false){
   const opp = G[oppKey];
   if(!alreadyPaid && side.ink < getEffectiveCost(sideKey, card)) return false;
 
+  if(card.categorie === 'terrain') return true;
   const t = card.effet?.type;
   if(t === 'boost_force') return side.front.some(m => m && m.affinite === 'force');
   if(t === 'double_frappe') return side.front.some(m => m && m.affinite === 'vitesse');
   if(t === 'buff_pi' || t === 'bouclier_tour') return side.front.some(m => m !== null);
-  if(t === 'degats_monstre') return opp.front.some(m => m !== null);
+  if(t === 'degats_monstre' || t === 'applique_sceau' || t === 'applique_entrave') return opp.front.some(m => m !== null);
   if(t === 'destruction_apex') return side.front.some(m => m) || opp.front.some(m => m);
   return true;
 }
@@ -1132,13 +1598,18 @@ async function executeSpellEffect(sideKey, inst){
   const opp = G[oppKey];
   const t = inst.effet?.type;
 
+  if(inst.categorie === 'terrain'){
+    activateTerrainSeal(sideKey, inst);
+    return;
+  }
+
   if(sideKey === 'player'){
     if(t === 'boost_force' || t === 'double_frappe' || t === 'buff_pi' || t === 'bouclier_tour'){
       side.graveyard.push(inst);
       const reqAff = t === 'boost_force' ? 'force' : (t === 'double_frappe' ? 'vitesse' : null);
       const valid = side.front.map((m, i) => (m && (!reqAff || m.affinite === reqAff)) ? i : -1).filter(i => i >= 0);
       if(valid.length === 1){
-        applyTargetedSpellEffect({ kind:'spell_ally_monster', card:inst, sideKey }, 'player', valid[0]);
+        await applyTargetedSpellEffect({ kind:'spell_ally_monster', card:inst, sideKey }, 'player', valid[0]);
         return;
       }
       G.targetMode = { kind:'spell_ally_monster', card:inst, sideKey, reqAff };
@@ -1146,16 +1617,16 @@ async function executeSpellEffect(sideKey, inst){
       setBanner(`${inst.nom} — Touchez le monstre allié à renforcer.`, false);
       return;
     }
-    if(t === 'degats_monstre'){
+    if(t === 'degats_monstre' || t === 'applique_sceau' || t === 'applique_entrave'){
       side.graveyard.push(inst);
       const valid = opp.front.map((m, i) => m ? i : -1).filter(i => i >= 0);
       if(valid.length === 1){
-        applyTargetedSpellEffect({ kind:'spell_enemy_monster', card:inst, sideKey }, 'enemy', valid[0]);
+        await applyTargetedSpellEffect({ kind:'spell_enemy_monster', card:inst, sideKey }, 'enemy', valid[0]);
         return;
       }
       G.targetMode = { kind:'spell_enemy_monster', card:inst, sideKey };
       renderAll();
-      setBanner(`${inst.nom} — Touchez le monstre adverse à frapper.`, false);
+      setBanner(`${inst.nom} — Touchez le monstre adverse à cibler.`, false);
       return;
     }
     if(t === 'resurrection_main'){
@@ -1209,6 +1680,8 @@ async function executeSpellEffect(sideKey, inst){
     hitImpact(true);
     setBanner(`${inst.nom} ! Encre restaurée à 10 et ${drawn} carte(s) piochée(s) !`);
   } else if(t === 'destruction_apex'){
+    const gen = duelGen;
+    const targets = [];
     ['player', 'enemy'].forEach(sk => {
       let bestIdx = -1, bestAtk = -1;
       G[sk].front.forEach((m, i) => {
@@ -1218,23 +1691,25 @@ async function executeSpellEffect(sideKey, inst){
       });
       if(bestIdx !== -1){
         const el = getSlotEl(sk, 'front', bestIdx);
-        spawnArenaImpact(el, '#f87171', 30);
         spawnFloatingPopup(el, 'DÉTRUIT', 'dmg-popup crit');
-        const dead = G[sk].front[bestIdx];
-        G[sk].front[bestIdx] = null;
-        G[sk].graveyard.push(dead);
+        targets.push([sk, bestIdx]);
       }
     });
     triggerShake(true);
     hitImpact(true);
     setBanner(`${inst.nom} anéantit le monstre le plus puissant de chaque camp !`);
+    if(targets.length){
+      await Promise.all(targets.map(([sk, bi]) => destroySlotWithFx(sk, bi, gen, '#f87171')));
+      if(gen !== duelGen) return;
+    }
   }
 
   renderAll();
   checkGameOver();
 }
 
-function applyTargetedSpellEffect(mode, targetSideKey, idx){
+async function applyTargetedSpellEffect(mode, targetSideKey, idx){
+  const gen = duelGen;
   const inst = mode.card;
   const target = G[targetSideKey].front[idx];
   if(!target){ renderAll(); return; }
@@ -1243,12 +1718,14 @@ function applyTargetedSpellEffect(mode, targetSideKey, idx){
 
   if(t === 'boost_force'){
     target.tempAtkBonus += 400;
+    spawnShockwave(slotEl, '#f87171', 64);
     spawnArenaImpact(slotEl, '#f87171', 20);
     spawnFloatingPopup(slotEl, '+400 ATK', 'dmg-popup heal');
     cardSummon();
     setBanner(`${inst.nom} donne +400 ATK à ${target.nom} pour ce tour.`);
   } else if(t === 'buff_pi'){
     target.currentAtk += 314;
+    spawnShockwave(slotEl, '#34d399', 64);
     spawnArenaImpact(slotEl, '#34d399', 22);
     spawnFloatingPopup(slotEl, '+314 ATK', 'dmg-popup heal');
     cardSummon();
@@ -1256,44 +1733,101 @@ function applyTargetedSpellEffect(mode, targetSideKey, idx){
   } else if(t === 'double_frappe'){
     target.tempAtkBonus += 400;
     target.doubleAttack = true;
+    spawnShockwave(slotEl, '#60a5fa', 68);
     spawnArenaImpact(slotEl, '#60a5fa', 24);
     spawnFloatingPopup(slotEl, '2× FRAPPE !', 'crit-callout crit');
     cardSummon();
     setBanner(`${target.nom} gagne +400 ATK et peut attaquer deux fois !`);
   } else if(t === 'bouclier_tour'){
     target.shielded = true;
+    spawnShockwave(slotEl, '#7dd3fc', 64);
     spawnArenaImpact(slotEl, '#7dd3fc', 20);
     spawnFloatingPopup(slotEl, 'BOUCLIER θ', 'dmg-popup heal');
     cardSummon();
     setBanner(`${target.nom} est protégé contre la prochaine attaque.`);
   } else if(t === 'degats_monstre'){
-    if(isImmuneToSpell(target, inst)){
+    if(isImmuneToSpell(target, inst, targetSideKey)){
       spawnFloatingPopup(slotEl, 'IMMUNISÉ', 'crit-callout weak');
-      setBanner(`${target.nom} est immunisé aux magies de coût ≤ 2 !`);
+      setBanner(`${target.nom} est immunisé à ce sort !`);
     } else {
       target.currentAtk = Math.max(0, target.currentAtk - 500);
       target.currentDef = Math.max(0, target.currentDef - 500);
       slotEl?.classList.add('hit-flash');
+      spawnShockwave(slotEl, '#60a5fa', 72);
       spawnArenaImpact(slotEl, '#60a5fa', 24);
       spawnFloatingPopup(slotEl, '-500', 'dmg-popup');
       triggerShake(false);
       hitImpact(false);
       if(target.currentAtk <= 0 || (target.posture === 'def' && target.currentDef <= 0)){
-        G[targetSideKey].front[idx] = null;
-        G[targetSideKey].graveyard.push(target);
         setBanner(`${inst.nom} détruit ${target.nom} !`);
+        await destroySlotWithFx(targetSideKey, idx, gen, '#60a5fa');
+        if(gen !== duelGen) return;
       } else {
         setBanner(`${inst.nom} inflige 500 dégâts à ${target.nom}.`);
       }
     }
   } else if(t === 'souffle_celeste'){
-    G[targetSideKey].front[idx] = null;
-    G[targetSideKey].graveyard.push(target);
-    spawnArenaImpact(slotEl, '#fbbf24', 34);
-    spawnFloatingPopup(slotEl, 'ANÉANTI !', 'dmg-popup crit');
-    triggerShake(true);
-    hitImpact(true);
-    setBanner(`Le Dragon Céleste pulvérise ${target.nom} !`);
+    if(isImmuneToSpell(target, inst, targetSideKey)){
+      spawnFloatingPopup(slotEl, 'IMMUNISÉ', 'crit-callout weak');
+      setBanner(`${target.nom} est protégé par le Sanctuaire d’Ombre !`);
+    } else {
+      spawnFloatingPopup(slotEl, 'ANÉANTI !', 'dmg-popup crit');
+      triggerShake(true);
+      hitImpact(true);
+      setBanner(`Le Dragon Céleste pulvérise ${target.nom} !`);
+      await destroySlotWithFx(targetSideKey, idx, gen, '#fbbf24');
+      if(gen !== duelGen) return;
+    }
+  } else if(t === 'applique_sceau' || t === 'sceau_invocation'){
+    if(isImmuneToSpell(target, inst, targetSideKey)){
+      spawnFloatingPopup(slotEl, 'IMMUNISÉ', 'crit-callout weak');
+      setBanner(`${target.nom} est immunisé aux sceaux !`);
+    } else {
+      target.statuses = target.statuses || { brulure:0, entrave:0, sceau:0, regen:0 };
+      target.statuses.sceau = 2;
+      spawnShockwave(slotEl, '#818cf8', 68);
+      spawnArenaImpact(slotEl, '#818cf8', 22);
+      spawnFloatingPopup(slotEl, 'SCEAU (2t)', 'crit-callout weak');
+      statusApply('sceau');
+      setBanner(`${target.nom} est frappé de Sceau : pouvoirs et affinités annulés pour 2 tours !`);
+    }
+  } else if(t === 'applique_entrave'){
+    if(isImmuneToSpell(target, inst, targetSideKey)){
+      spawnFloatingPopup(slotEl, 'IMMUNISÉ', 'crit-callout weak');
+      setBanner(`${target.nom} est immunisé à l’entrave !`);
+    } else {
+      target.statuses = target.statuses || { brulure:0, entrave:0, sceau:0, regen:0 };
+      target.statuses.entrave = 1;
+      target.currentAtk = Math.max(0, target.currentAtk - 300);
+      slotEl?.classList.add('hit-flash');
+      spawnShockwave(slotEl, '#38bdf8', 70);
+      spawnArenaImpact(slotEl, '#38bdf8', 22);
+      spawnFloatingPopup(slotEl, 'ENTRAVE -300', 'dmg-popup');
+      statusApply('entrave');
+      if(target.currentAtk <= 0){
+        setBanner(`${inst.nom} gèle et détruit ${target.nom} !`);
+        await destroySlotWithFx(targetSideKey, idx, gen, '#38bdf8');
+        if(gen !== duelGen) return;
+      } else {
+        setBanner(`${inst.nom} inflige -300 ATK et Entrave à ${target.nom} !`);
+      }
+    }
+  } else if(t === 'brulure_invocation'){
+    target.statuses = target.statuses || { brulure:0, entrave:0, sceau:0, regen:0 };
+    target.statuses.brulure = 1;
+    spawnShockwave(slotEl, '#f87171', 70);
+    spawnArenaImpact(slotEl, '#f87171', 22);
+    spawnFloatingPopup(slotEl, 'BRÛLURE !', 'dmg-popup crit');
+    statusApply('brulure');
+    setBanner(`${target.nom} subit Brûlure (-250 ATK/DEF et 200 PV/tour) !`);
+  } else if(t === 'regen_allie'){
+    target.statuses = target.statuses || { brulure:0, entrave:0, sceau:0, regen:0 };
+    target.statuses.regen = 1;
+    spawnShockwave(slotEl, '#34d399', 64);
+    spawnArenaImpact(slotEl, '#34d399', 22);
+    spawnFloatingPopup(slotEl, 'RÉGÉN +250', 'dmg-popup heal');
+    statusApply('regen');
+    setBanner(`${target.nom} reçoit Régénération (+250 PV par tour) !`);
   }
 
   renderAll();
@@ -1305,7 +1839,7 @@ async function resolveOnSummonEffect(sideKey, slotIdx, inst){
   const oppKey = sideKey === 'player' ? 'enemy' : 'player';
   const opp = G[oppKey];
   const t = inst.effet?.type;
-  if(!t) return;
+  if(!t || inst.statuses?.sceau > 0) return;
 
   if(t === 'pioche_revelation'){
     if(side.deck.length) side.hand.push(side.deck.pop());
@@ -1367,22 +1901,25 @@ async function resolveOnSummonEffect(sideKey, slotIdx, inst){
       renderAll();
     }
   } else if(t === 'brulure_directe'){
+    const gen = duelGen;
     const hasEnemyForce = opp.front.some(m => m && m.affinite === 'force');
     const dmg = hasEnemyForce ? 300 : 500;
     opp.hp = Math.max(0, opp.hp - dmg);
     const av = getAvatarTargetEl(oppKey);
+    spawnShockwave(av, '#f87171', 78);
     spawnArenaImpact(av, '#f87171', 26);
-    spawnFloatingPopup(av, `-${dmg}`, 'dmg-popup crit');
+    spawnFloatingPopup(av, `-${dmg} PV`, 'dmg-popup crit');
     triggerShake(false);
     hitImpact(false);
     setBanner(`炎 brûle ${opp.nom} pour ${dmg} dégâts directs !`);
     renderAll();
+    if(opp.hp <= 0) await waitPaused(360, gen);
   } else if(t === 'souffle_celeste'){
     const valid = opp.front.map((m, i) => (m && getEffectiveAtk(oppKey, i) <= 1800) ? i : -1).filter(i => i >= 0);
     if(!valid.length) return;
     if(sideKey === 'player'){
       if(valid.length === 1){
-        applyTargetedSpellEffect({ kind:'spell_enemy_monster', card:inst, sideKey:'player' }, 'enemy', valid[0]);
+        await applyTargetedSpellEffect({ kind:'spell_enemy_monster', card:inst, sideKey:'player' }, 'enemy', valid[0]);
       } else {
         G.targetMode = { kind:'spell_enemy_monster', card:inst, sideKey:'player', maxAtk:1800 };
         renderAll();
@@ -1393,166 +1930,292 @@ async function resolveOnSummonEffect(sideKey, slotIdx, inst){
       valid.forEach(i => {
         if(getEffectiveAtk('player', i) > getEffectiveAtk('player', best)) best = i;
       });
-      applyTargetedSpellEffect({ kind:'spell_enemy_monster', card:inst, sideKey:'enemy' }, 'player', best);
+      await applyTargetedSpellEffect({ kind:'spell_enemy_monster', card:inst, sideKey:'enemy' }, 'player', best);
     }
   } else if(t === 'onde_delta'){
+    const gen = duelGen;
     let hitAny = false;
+    const deadSlots = [];
     opp.front.forEach((m, i) => {
       if(!m || m.affinite !== 'strategie') return;
       hitAny = true;
       m.currentAtk = Math.max(0, m.currentAtk - 400);
       m.currentDef = Math.max(0, m.currentDef - 400);
       const el = getSlotEl(oppKey, 'front', i);
+      spawnShockwave(el, '#f87171', 62);
       spawnArenaImpact(el, '#f87171', 20);
       spawnFloatingPopup(el, '-400', 'dmg-popup');
-      if(m.currentAtk <= 0){
-        opp.front[i] = null;
-        opp.graveyard.push(m);
-      }
+      if(m.currentAtk <= 0) deadSlots.push(i);
     });
     if(hitAny){
       triggerShake(false);
       hitImpact(true);
       setBanner('Δ frappe tous les monstres Stratégie adverses (-400) !');
+      if(deadSlots.length){
+        await Promise.all(deadSlots.map(i => destroySlotWithFx(oppKey, i, gen, '#f87171')));
+        if(gen !== duelGen) return;
+      }
       renderAll();
     }
+  } else if(t === 'brulure_invocation' || t === 'sceau_invocation'){
+    const valid = opp.front.map((m, i) => m ? i : -1).filter(i => i >= 0);
+    if(!valid.length) return;
+    if(sideKey === 'player'){
+      if(valid.length === 1){
+        await applyTargetedSpellEffect({ kind:'spell_enemy_monster', card:inst, sideKey:'player' }, 'enemy', valid[0]);
+      } else {
+        G.targetMode = { kind:'spell_enemy_monster', card:inst, sideKey:'player' };
+        renderAll();
+        setBanner(`${inst.nom} — Choisissez un monstre adverse à cibler !`, false);
+      }
+    } else {
+      let best = valid[0];
+      valid.forEach(i => {
+        if(getEffectiveAtk('player', i) > getEffectiveAtk('player', best)) best = i;
+      });
+      await applyTargetedSpellEffect({ kind:'spell_enemy_monster', card:inst, sideKey:'enemy' }, 'player', best);
+    }
+  } else if(t === 'regen_allie'){
+    const valid = side.front.map((m, i) => m ? i : -1).filter(i => i >= 0);
+    if(!valid.length) return;
+    if(sideKey === 'player'){
+      if(valid.length === 1){
+        await applyTargetedSpellEffect({ kind:'spell_ally_monster', card:inst, sideKey:'player' }, 'player', valid[0]);
+      } else {
+        G.targetMode = { kind:'spell_ally_monster', card:inst, sideKey:'player' };
+        renderAll();
+        setBanner(`${inst.nom} — Choisissez un monstre allié à régénérer !`, false);
+      }
+    } else {
+      let best = valid[0];
+      valid.forEach(i => {
+        if(getEffectiveAtk('enemy', i) > getEffectiveAtk('enemy', best)) best = i;
+      });
+      await applyTargetedSpellEffect({ kind:'spell_ally_monster', card:inst, sideKey:'enemy' }, 'enemy', best);
+    }
+  }
+}
+
+/* ---------- Destruction par onde de choc & projection ---------- */
+async function destroySlotWithFx(sideKey, slotIdx, gen, color = '#fbbf24'){
+  const side = G[sideKey];
+  const card = side?.front[slotIdx];
+  if(!card || gen !== duelGen) return;
+
+  const slotEl = getSlotEl(sideKey, 'front', slotIdx);
+  cardDestroy();
+  if(slotEl){
+    spawnShockwave(slotEl, color, 96);
+    spawnArenaImpact(slotEl, color, 34);
+    const ring = document.createElement('div');
+    ring.className = 'destroy-shock-ring';
+    slotEl.appendChild(ring);
+    slotEl.classList.add(sideKey === 'enemy' ? 'destroy-blast-up' : 'destroy-blast-down');
+  }
+
+  await waitPaused(360, gen);
+  if(gen !== duelGen) return;
+
+  if(slotEl){
+    slotEl.classList.remove('destroy-blast-up', 'destroy-blast-down', 'hit-flash');
+    slotEl.querySelector('.destroy-shock-ring')?.remove();
+  }
+  if(side.front[slotIdx] === card){
+    side.front[slotIdx] = null;
+    side.graveyard.push(card);
   }
 }
 
 /* ---------- Résolution des combats & impacts ---------- */
 async function executeAttack(attSideKey, attSlot, defSideKey, defSlot /* null = direct */){
+  if(G.busyCombat) return;
+  const gen = duelGen;
   const attSide = G[attSideKey];
   const defSide = G[defSideKey];
   const att = attSide.front[attSlot];
   if(!att || !isMonsterReadyToAttack(att)) return;
 
-  att.attackedCount += 1;
+  G.busyCombat = true;
+  try {
+    att.attackedCount += 1;
 
-  const trapIdx = defSide.back.findIndex(c => c && c.effet?.type === 'piege_annule');
-  if(trapIdx !== -1){
-    const trap = defSide.back[trapIdx];
-    defSide.back[trapIdx] = null;
-    defSide.graveyard.push(trap);
-    if(defSide.deck.length) defSide.hand.push(defSide.deck.pop());
+    const trapIdx = defSide.back.findIndex(c => c && c.effet?.type === 'piege_annule');
+    if(trapIdx !== -1){
+      const trap = defSide.back[trapIdx];
+      defSide.back[trapIdx] = null;
+      defSide.graveyard.push(trap);
+      if(defSide.deck.length) defSide.hand.push(defSide.deck.pop());
 
-    const trapEl = getSlotEl(defSideKey, 'back', trapIdx);
-    spawnArenaImpact(trapEl, '#34d399', 26);
-    spawnFloatingPopup(trapEl, 'ATTAQUE ANNULÉE !', 'crit-callout crit');
-    triggerShake(false);
-    hitImpact(true);
-    setBanner(`${defSide.nom} révèle ${trap.nom} : attaque annulée et 1 carte piochée !`);
-    renderAll();
-    await sleep(600);
-    return;
-  }
+      const trapEl = getSlotEl(defSideKey, 'back', trapIdx);
+      spawnShockwave(trapEl, '#34d399', 84);
+      spawnArenaImpact(trapEl, '#34d399', 26);
+      spawnFloatingPopup(trapEl, 'ATTAQUE ANNULÉE !', 'crit-callout crit');
+      triggerShake(false);
+      hitImpact(true);
+      setBanner(`${defSide.nom} révèle ${trap.nom} : attaque annulée et 1 carte piochée !`);
+      renderAll();
+      await waitPaused(580, gen);
+      return;
+    }
 
-  const def = defSlot !== null ? defSide.front[defSlot] : null;
-  if(def && def.shielded){
-    def.shielded = false;
+    const def = defSlot !== null ? defSide.front[defSlot] : null;
+    if(def && def.shielded){
+      def.shielded = false;
+      const defEl = getSlotEl(defSideKey, 'front', defSlot);
+      spawnShockwave(defEl, '#7dd3fc', 74);
+      spawnArenaImpact(defEl, '#7dd3fc', 22);
+      spawnFloatingPopup(defEl, 'DÉVIÉ (θ)', 'crit-callout weak');
+      cardSummon();
+      setBanner(`${def.nom} dévie l’attaque grâce à L’Angle Parfait !`);
+      renderAll();
+      await waitPaused(440, gen);
+      return;
+    }
+
+    const baseAtk = getEffectiveAtk(attSideKey, attSlot);
+    const attEl = getSlotEl(attSideKey, 'front', attSlot);
+    const targetEl = defSlot === null ? getAvatarTargetEl(defSideKey) : getSlotEl(defSideKey, 'front', defSlot);
+    const affInfo = def ? getAffinityResult(att.affinite, def.affinite, att) : { mult: 1, tag: 'normal' };
+    const slashColor = affInfo.tag === 'crit' ? '#fbbf24' : AFF_STYLE[att.affinite].color;
+    const isCritSlash = defSlot === null ? baseAtk >= 1800 : affInfo.tag === 'crit';
+
+    /* Temps 1 : Élan & traînée lumineuse vers la cible */
+    if(attEl){
+      attEl.classList.add(attSideKey === 'player' ? 'lunge-up' : 'lunge-down');
+    }
+    spawnSlashTrail(attEl, targetEl, slashColor, isCritSlash);
+    whoosh(.11);
+    if(!(await waitPaused(170, gen))) return;
+    attEl?.classList.remove('lunge-up', 'lunge-down');
+
+    /* Temps 2 : Impact & retranchement PV en direct */
+    if(defSlot === null){
+      defSide.hp = Math.max(0, defSide.hp - baseAtk);
+      const avEl = getAvatarTargetEl(defSideKey);
+      triggerShake(true);
+      hitImpact(true);
+      spawnShockwave(avEl, '#fbbf24', 108);
+      spawnArenaImpact(avEl, '#fbbf24', 36);
+      spawnFloatingPopup(avEl, `-${baseAtk} PV`, 'dmg-popup crit');
+      setBanner(`${att.nom} attaque ${defSide.nom} directement : -${baseAtk} PV !`);
+      renderHud();
+      if(!(await waitPaused(defSide.hp <= 0 ? 520 : 320, gen))) return;
+      renderAll();
+      checkGameOver();
+      return;
+    }
+
+    if(!def){ renderAll(); return; }
+
+    const { mult, tag } = affInfo;
+    const attPow = Math.round(baseAtk * mult);
+    const isCrit = tag === 'crit';
     const defEl = getSlotEl(defSideKey, 'front', defSlot);
-    spawnArenaImpact(defEl, '#7dd3fc', 22);
-    spawnFloatingPopup(defEl, 'DÉVIÉ (θ)', 'crit-callout weak');
-    cardSummon();
-    setBanner(`${def.nom} dévie l’attaque grâce à L’Angle Parfait !`);
+    const impactColor = isCrit ? '#fbbf24' : AFF_STYLE[att.affinite].color;
+    const attSyn = getFamilySynergies(attSideKey);
+    const defSyn = getFamilySynergies(defSideKey);
+
+    defEl?.classList.add('hit-flash');
+    triggerShake(isCrit);
+    hitImpact(isCrit);
+    spawnShockwave(defEl, impactColor, isCrit ? 94 : 70);
+    spawnArenaImpact(defEl, impactColor, isCrit ? 36 : 24);
+
+    if(tag === 'crit'){
+      spawnFloatingPopup(defEl, `CRITIQUE ×${mult} !`, 'crit-callout crit');
+    } else if(tag === 'weak'){
+      spawnFloatingPopup(defEl, 'RÉSISTÉ ×0.75', 'crit-callout weak');
+    }
+
+    let destroyAtt = false;
+    let destroyDef = false;
+
+    if(def.posture === 'atk'){
+      const defPow = getEffectiveAtk(defSideKey, defSlot);
+      if(attPow > defPow){
+        const rawSurplus = attPow - defPow;
+        const surplus = Math.max(0, rawSurplus - defSyn.surplusShield);
+        const totalDmg = surplus + attSyn.burnOnWin;
+        destroyDef = true;
+        if(totalDmg > 0){
+          defSide.hp = Math.max(0, defSide.hp - totalDmg);
+          spawnFloatingPopup(getAvatarTargetEl(defSideKey), `-${totalDmg} PV`, 'dmg-popup crit');
+        }
+        spawnFloatingPopup(defEl, `-${attPow}`, isCrit ? 'dmg-popup crit' : 'dmg-popup');
+        setBanner(`${att.nom} (${attPow}) détruit ${def.nom} (${defPow}) · -${totalDmg} PV !`);
+      } else if(attPow === defPow){
+        destroyAtt = true;
+        destroyDef = true;
+        spawnFloatingPopup(defEl, 'ÉGALITÉ', 'dmg-popup');
+        setBanner(`Choc égal (${attPow}) : les deux monstres sont détruits !`);
+      } else {
+        const recoil = Math.max(0, (defPow - attPow) - attSyn.surplusShield);
+        destroyAtt = true;
+        attSide.hp = Math.max(0, attSide.hp - recoil);
+        spawnFloatingPopup(attEl, `-${recoil} PV`, 'dmg-popup crit');
+        spawnFloatingPopup(getAvatarTargetEl(attSideKey), `-${recoil} PV`, 'dmg-popup crit');
+        setBanner(`${def.nom} (${defPow}) repousse et détruit ${att.nom} (${attPow}) · -${recoil} PV !`);
+      }
+    } else {
+      const defVal = getEffectiveDef(defSideKey, defSlot);
+      if(attPow > defVal){
+        destroyDef = true;
+        const rawPiercing = att.effet?.type === 'percant' ? (attPow - defVal) : 0;
+        const piercing = Math.max(0, rawPiercing - (rawPiercing > 0 ? defSyn.surplusShield : 0));
+        const totalDmg = piercing + attSyn.burnOnWin;
+        if(totalDmg > 0){
+          defSide.hp = Math.max(0, defSide.hp - totalDmg);
+          spawnFloatingPopup(getAvatarTargetEl(defSideKey), `-${totalDmg} PV`, 'dmg-popup crit');
+        }
+        spawnFloatingPopup(defEl, `-${attPow}`, isCrit ? 'dmg-popup crit' : 'dmg-popup');
+        setBanner(totalDmg > 0
+          ? `${att.nom} perce la défense de ${def.nom} : -${totalDmg} PV !`
+          : `${att.nom} (${attPow}) brise la défense de ${def.nom} (${defVal} DEF) !`);
+      } else if(attPow === defVal){
+        spawnFloatingPopup(defEl, 'BLOQUÉ', 'crit-callout weak');
+        setBanner(`${def.nom} (${defVal} DEF) résiste à l’assaut !`);
+      } else {
+        const recoil = Math.max(0, (defVal - attPow) - attSyn.surplusShield);
+        attSide.hp = Math.max(0, attSide.hp - recoil);
+        spawnFloatingPopup(attEl, `-${recoil} PV`, 'dmg-popup crit');
+        spawnFloatingPopup(getAvatarTargetEl(attSideKey), `-${recoil} PV`, 'dmg-popup crit');
+        setBanner(`${def.nom} (${defVal} DEF) repousse ${att.nom} · Contrecoup -${recoil} PV !`);
+      }
+
+      /* Riposte Entrave si le défenseur en Défense porte le pouvoir entrave_riposte */
+      if(!destroyAtt && !def.statuses?.sceau && def.effet?.type === 'entrave_riposte'){
+        att.statuses = att.statuses || { brulure:0, entrave:0, sceau:0, regen:0 };
+        att.statuses.entrave = 1;
+        spawnFloatingPopup(attEl, 'ENTRAVÉ !', 'crit-callout weak');
+        statusApply('entrave');
+      }
+    }
+
+    /* Mise à jour immédiate de la jauge PV + compteur qui défile + traînée rouge */
+    renderHud();
+    if(!(await waitPaused(170, gen))) return;
+
+    /* Temps 3 : Destruction par onde de choc et projection */
+    if(destroyAtt && destroyDef){
+      await Promise.all([
+        destroySlotWithFx(attSideKey, attSlot, gen, '#fbbf24'),
+        destroySlotWithFx(defSideKey, defSlot, gen, '#fbbf24')
+      ]);
+    } else if(destroyDef){
+      await destroySlotWithFx(defSideKey, defSlot, gen, impactColor);
+    } else if(destroyAtt){
+      await destroySlotWithFx(attSideKey, attSlot, gen, '#f87171');
+    }
+    if(gen !== duelGen) return;
+
     renderAll();
-    await sleep(450);
-    return;
-  }
-
-  const attEl = getSlotEl(attSideKey, 'front', attSlot);
-  if(attEl){
-    attEl.classList.add(attSideKey === 'player' ? 'lunge-up' : 'lunge-down');
-  }
-  await sleep(160);
-
-  const baseAtk = getEffectiveAtk(attSideKey, attSlot);
-
-  if(defSlot === null){
-    defSide.hp = Math.max(0, defSide.hp - baseAtk);
-    const avEl = getAvatarTargetEl(defSideKey);
-    triggerShake(true);
-    hitImpact(true);
-    spawnArenaImpact(avEl, '#fbbf24', 34);
-    spawnFloatingPopup(avEl, `-${baseAtk}`, 'dmg-popup crit');
-    setBanner(`${att.nom} attaque ${defSide.nom} directement : -${baseAtk} PV !`);
-    renderAll();
+    if(attSide.hp <= 0 || defSide.hp <= 0){
+      if(!(await waitPaused(360, gen))) return;
+    }
     checkGameOver();
-    return;
+  } finally {
+    G.busyCombat = false;
   }
-
-  if(!def){ renderAll(); return; }
-
-  const { mult, tag } = getAffinityResult(att.affinite, def.affinite);
-  const attPow = Math.round(baseAtk * mult);
-  const isCrit = tag === 'crit';
-  const defEl = getSlotEl(defSideKey, 'front', defSlot);
-
-  defEl?.classList.add('hit-flash');
-  triggerShake(isCrit);
-  hitImpact(isCrit);
-  spawnArenaImpact(defEl, isCrit ? '#fbbf24' : AFF_STYLE[att.affinite].color, isCrit ? 36 : 22);
-
-  if(tag === 'crit'){
-    spawnFloatingPopup(defEl, 'CRITIQUE ×1.5 !', 'crit-callout crit');
-  } else if(tag === 'weak'){
-    spawnFloatingPopup(defEl, 'RÉSISTÉ ×0.75', 'crit-callout weak');
-  }
-
-  if(def.posture === 'atk'){
-    const defPow = getEffectiveAtk(defSideKey, defSlot);
-    if(attPow > defPow){
-      const surplus = attPow - defPow;
-      defSide.front[defSlot] = null;
-      defSide.graveyard.push(def);
-      defSide.hp = Math.max(0, defSide.hp - surplus);
-
-      spawnFloatingPopup(defEl, `-${attPow}`, isCrit ? 'dmg-popup crit' : 'dmg-popup');
-      if(surplus > 0){
-        setTimeout(() => spawnFloatingPopup(getAvatarTargetEl(defSideKey), `-${surplus} PV`, 'dmg-popup crit'), 140);
-      }
-      setBanner(`${att.nom} (${attPow}) détruit ${def.nom} (${defPow}) · Surplus : -${surplus} PV !`);
-    } else if(attPow === defPow){
-      attSide.front[attSlot] = null;
-      defSide.front[defSlot] = null;
-      attSide.graveyard.push(att);
-      defSide.graveyard.push(def);
-      spawnFloatingPopup(defEl, 'ÉGALITÉ', 'dmg-popup');
-      setBanner(`Choc égal (${attPow}) : les deux monstres sont détruits !`);
-    } else {
-      const recoil = defPow - attPow;
-      attSide.front[attSlot] = null;
-      attSide.graveyard.push(att);
-      attSide.hp = Math.max(0, attSide.hp - recoil);
-      spawnFloatingPopup(attEl, `-${recoil} PV`, 'dmg-popup');
-      setBanner(`${def.nom} (${defPow}) repousse et détruit ${att.nom} (${attPow}) · -${recoil} PV !`);
-    }
-  } else {
-    const defVal = def.currentDef;
-    if(attPow > defVal){
-      defSide.front[defSlot] = null;
-      defSide.graveyard.push(def);
-      const piercing = att.effet?.type === 'percant' ? (attPow - defVal) : 0;
-      if(piercing > 0){
-        defSide.hp = Math.max(0, defSide.hp - piercing);
-        setTimeout(() => spawnFloatingPopup(getAvatarTargetEl(defSideKey), `-${piercing} PV`, 'dmg-popup crit'), 140);
-      }
-      spawnFloatingPopup(defEl, `-${attPow}`, isCrit ? 'dmg-popup crit' : 'dmg-popup');
-      setBanner(piercing > 0
-        ? `${att.nom} perce la défense de ${def.nom} : -${piercing} PV !`
-        : `${att.nom} (${attPow}) brise la défense de ${def.nom} (${defVal} DEF) !`);
-    } else if(attPow === defVal){
-      spawnFloatingPopup(defEl, 'BLOQUÉ', 'crit-callout weak');
-      setBanner(`${def.nom} (${defVal} DEF) résiste à l’assaut !`);
-    } else {
-      const recoil = defVal - attPow;
-      attSide.hp = Math.max(0, attSide.hp - recoil);
-      spawnFloatingPopup(attEl, `-${recoil} PV`, 'dmg-popup');
-      setBanner(`${def.nom} (${defVal} DEF) repousse ${att.nom} · Contrecoup -${recoil} PV !`);
-    }
-  }
-
-  renderAll();
-  checkGameOver();
 }
 
 /* ---------- Intelligence Artificielle ---------- */
@@ -1571,6 +2234,8 @@ async function startEnemyTurn(){
     m.doubleAttack = false;
     m.shielded = false;
   });
+
+  processStartOfTurnEffects('enemy');
 
   if(G.enemy.nextTurnBonusInk > 0){
     G.enemy.ink = Math.min(ANCRE_MAX, G.enemy.ink + G.enemy.nextTurnBonusInk);
@@ -1604,6 +2269,8 @@ async function startEnemyTurn(){
 
     if(action.kind === 'summon'){
       await summonMonster('enemy', action.handIdx, action.slotIdx, action.posture);
+    } else if(action.kind === 'ascension'){
+      await summonWithAscension('enemy', action.handIdx, action.sacSlotIdx, action.posture);
     } else if(action.kind === 'set'){
       setBackCard('enemy', action.handIdx, action.slotIdx);
     } else if(action.kind === 'spell'){
@@ -1611,12 +2278,14 @@ async function startEnemyTurn(){
       const cost = getEffectiveCost('enemy', inst);
       G.enemy.ink -= cost;
       G.enemy.hand.splice(action.handIdx, 1);
-      if(await checkEnemyCounterSpell('enemy', inst)){
+      if(inst.categorie === 'terrain'){
+        await executeSpellEffect('enemy', inst);
+      } else if(await checkEnemyCounterSpell('enemy', inst)){
         G.enemy.graveyard.push(inst);
         renderAll();
       } else if(action.targetSide){
         G.enemy.graveyard.push(inst);
-        applyTargetedSpellEffect({ kind:'spell', card:inst, sideKey:'enemy' }, action.targetSide, action.targetSlot);
+        await applyTargetedSpellEffect({ kind:'spell', card:inst, sideKey:'enemy' }, action.targetSide, action.targetSlot);
       } else {
         await executeSpellEffect('enemy', inst);
       }
@@ -1640,6 +2309,8 @@ async function startEnemyTurn(){
   }
 
   if(G.phase === 'GAME_OVER') return;
+  await processEndOfTurnEffects('enemy', gen);
+  if(gen !== duelGen || G.phase === 'GAME_OVER') return;
   G.firstTurnMatch = false;
   G.enemy.ink = Math.min(ANCRE_MAX, G.enemy.ink + INK_GAIN);
   G.turn += 1;
@@ -1652,7 +2323,7 @@ function pickBestAiMainAction(){
   const emptyBack = G.enemy.back.findIndex(c => c === null);
   const playerMaxAtk = Math.max(0, ...G.player.front.map((m, i) => m ? getEffectiveAtk('player', i) : 0));
 
-  if(G.enemy.hp <= 2200){
+  if(G.enemy.hp <= Math.round(PV_JOUEUR * 0.72)){
     const hi = G.enemy.hand.findIndex(c => c.effet?.type === 'soin_pv' && getEffectiveCost('enemy', c) <= G.enemy.ink);
     if(hi !== -1) return { kind:'spell', handIdx:hi };
   }
@@ -1660,13 +2331,30 @@ function pickBestAiMainAction(){
   const infIdx = G.enemy.hand.findIndex(c => c.effet?.type === 'encre_infinie' && getEffectiveCost('enemy', c) <= G.enemy.ink);
   if(infIdx !== -1 && G.enemy.ink <= 8) return { kind:'spell', handIdx:infIdx };
 
+  /* Activer un Sceau de Terrain si aucun sceau allié correspondant n'est actif */
+  const terIdx = G.enemy.hand.findIndex(c =>
+    c.categorie === 'terrain' &&
+    getEffectiveCost('enemy', c) <= G.enemy.ink &&
+    !(G.fieldSeal?.ownerSide === 'enemy' && G.fieldSeal.card.id === c.id)
+  );
+  if(terIdx !== -1) return { kind:'spell', handIdx:terIdx };
+
   const omIdx = G.enemy.hand.findIndex(c => c.effet?.type === 'destruction_apex' && getEffectiveCost('enemy', c) <= G.enemy.ink);
   if(omIdx !== -1 && playerMaxAtk >= 1600) return { kind:'spell', handIdx:omIdx };
 
-  const psiIdx = G.enemy.hand.findIndex(c => c.effet?.type === 'degats_monstre' && getEffectiveCost('enemy', c) <= G.enemy.ink);
+  const psiIdx = G.enemy.hand.findIndex(c =>
+    (c.effet?.type === 'degats_monstre' || c.effet?.type === 'applique_entrave' || c.effet?.type === 'applique_sceau') &&
+    getEffectiveCost('enemy', c) <= G.enemy.ink
+  );
   if(psiIdx !== -1){
-    const tSlot = G.player.front.findIndex(m => m && !isImmuneToSpell(m, G.enemy.hand[psiIdx]));
-    if(tSlot !== -1) return { kind:'spell', handIdx:psiIdx, targetSide:'player', targetSlot:tSlot };
+    let bestPSlot = -1, bestPAtk = -1;
+    G.player.front.forEach((m, i) => {
+      if(m && !isImmuneToSpell(m, G.enemy.hand[psiIdx], 'player')){
+        const a = getEffectiveAtk('player', i);
+        if(a > bestPAtk){ bestPAtk = a; bestPSlot = i; }
+      }
+    });
+    if(bestPSlot !== -1) return { kind:'spell', handIdx:psiIdx, targetSide:'player', targetSlot:bestPSlot };
   }
 
   if(emptyBack !== -1){
@@ -1675,6 +2363,26 @@ function pickBestAiMainAction(){
       getEffectiveCost('enemy', c) <= G.enemy.ink
     );
     if(trapIdx !== -1) return { kind:'set', handIdx:trapIdx, slotIdx:emptyBack };
+  }
+
+  /* Ascension par Sacrifice si un monstre >= 5 Encre est jouable en sacrifiant un petit allié */
+  let weakAllySlot = -1, weakAllyAtk = 9999;
+  G.enemy.front.forEach((m, i) => {
+    if(!m) return;
+    const a = getEffectiveAtk('enemy', i);
+    if(a <= 1250 && a < weakAllyAtk){ weakAllyAtk = a; weakAllySlot = i; }
+  });
+  if(weakAllySlot !== -1){
+    let bestAscIdx = -1, bestAscScore = -1;
+    G.enemy.hand.forEach((c, i) => {
+      if(c.categorie !== 'monstre' || c.cout < 5) return;
+      if(getAscensionCost('enemy', c) > G.enemy.ink) return;
+      const sc = c.atk + (c.effet ? 350 : 0) + (c.effet?.type === 'ascension_fury' ? 450 : 0);
+      if(sc > bestAscScore){ bestAscScore = sc; bestAscIdx = i; }
+    });
+    if(bestAscIdx !== -1){
+      return { kind:'ascension', handIdx:bestAscIdx, sacSlotIdx:weakAllySlot, posture:'atk' };
+    }
   }
 
   if(emptyFront !== -1){
@@ -1717,9 +2425,9 @@ function pickBestAiAttackTarget(attSlot){
 
   G.player.front.forEach((def, idx) => {
     if(!def) return;
-    const { mult } = getAffinityResult(att.affinite, def.affinite);
+    const { mult } = getAffinityResult(att.affinite, def.affinite, att);
     const attPow = Math.round(baseAtk * mult);
-    const defVal = def.posture === 'atk' ? getEffectiveAtk('player', idx) : def.currentDef;
+    const defVal = def.posture === 'atk' ? getEffectiveAtk('player', idx) : getEffectiveDef('player', idx);
     if(attPow > defVal){
       const sc = (attPow - defVal) + (def.posture === 'atk' ? 300 : 120);
       if(sc > bestScore){ bestScore = sc; bestTarget = idx; }
@@ -1981,6 +2689,20 @@ export function initDuel(){
 
   /* Contrôles de plateau */
   $('#triangleHelp').addEventListener('click', triangleHelp);
+  $('#fieldSealBtn').addEventListener('click', () => {
+    if(G.fieldSeal){
+      inspectCard(G.fieldSeal.card, `Sceau d’Arène (${G[G.fieldSeal.ownerSide].nom})`);
+    } else {
+      inspect(
+        'Sceau de Terrain',
+        'Mécanique d’Arène',
+        `${svgIcon('terrain')} <span>Aucun Sceau actif</span>`,
+        'Permanent',
+        'Jouez une carte Terrain pour modifier durablement les lois de l’arène pour les deux camps.',
+        ''
+      );
+    }
+  });
   $('#combatModeBtn').addEventListener('click', enterCombatPhase);
   $('#endTurn').addEventListener('click', endPlayerTurn);
   $('#cancelTargetBtn').addEventListener('click', () => {
@@ -1994,7 +2716,7 @@ export function initDuel(){
 
   /* Attaque directe sur avatar adverse */
   $('#enemyTargetZone').addEventListener('click', () => {
-    if(G.phase === 'COMBAT' && G.selectedAttackerSlot !== null && G.enemy.front.every(m => m === null)){
+    if(!G.busyCombat && G.phase === 'COMBAT' && G.selectedAttackerSlot !== null && G.enemy.front.every(m => m === null)){
       const attSlot = G.selectedAttackerSlot;
       G.selectedAttackerSlot = null;
       executeAttack('player', attSlot, 'enemy', null);
@@ -2009,6 +2731,10 @@ export function initDuel(){
   /* Pause & confirmation */
   $('#duelPauseBtn').addEventListener('click', openPauseMenu);
   $('#pauseResume').addEventListener('click', () => { closePauseOverlay(); tap(); });
+  $('#pauseAudio').addEventListener('click', () => {
+    closePauseOverlay();
+    window.dispatchEvent(new CustomEvent('yori:open-settings'));
+  });
   $('#pauseRestart').addEventListener('click', () => askConfirmation('restart'));
   $('#pauseSurrender').addEventListener('click', () => askConfirmation('surrender'));
   $('#pauseMenu').addEventListener('click', () => askConfirmation('menu'));
@@ -2046,11 +2772,14 @@ export function openDuel(){
 
 export function closeDuel(){
   duelGen++;
+  G.busyCombat = false;
   G.paused = false;
+  resetHpVisuals();
   closeAllDuelModals();
   const s = $('#scr6');
   s.classList.add('gone'); s.classList.remove('live');
   tap();
+  playMusicScene('menu');
 }
 
 export function isDuelOpen(){ return !$('#scr6').classList.contains('gone'); }
@@ -2072,7 +2801,7 @@ export function handleDuelEscape(){
   if($('#graveyardOverlay').classList.contains('open') && !$('#gyCloseBtn').classList.contains('hidden')){
     closeOverlay('#graveyardOverlay'); tap(); return;
   }
-  if(G.targetMode && (G.targetMode.kind === 'summon_front' || G.targetMode.kind === 'set_back')){
+  if(G.targetMode && (G.targetMode.kind === 'summon_front' || G.targetMode.kind === 'set_back' || G.targetMode.kind === 'ascension_sacrifice')){
     G.targetMode = null; renderAll(); setBanner('Action annulée.'); tap(); return;
   }
   openPauseMenu();

@@ -12,6 +12,8 @@ let shoot = null, nextShoot = 6;
 /* Canvas d'impact dédié par-dessus l'arène */
 let acv = null, acx = null, aW = 0, aH = 0;
 const sparks = [];
+const shockwaves = [];
+const slashes = [];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -75,15 +77,58 @@ export function spawnArenaImpact(targetEl, color = '#fbbf24', count = 24){
 
   for(let i = 0; i < count; i++){
     const ang = Math.random() * Math.PI * 2;
-    const spd = 70 + Math.random() * 210;
+    const spd = 85 + Math.random() * 240;
     sparks.push({
       x: ox, y: oy,
       vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - 30,
-      r: 2 + Math.random() * 3.5,
+      vy: Math.sin(ang) * spd - 35,
+      r: 2.2 + Math.random() * 3.8,
       life: 0,
-      max: 0.36 + Math.random() * 0.34,
+      max: 0.38 + Math.random() * 0.36,
       color
+    });
+  }
+}
+
+/* Onde de choc concentrique à l'emplacement d'une carte ou d'un avatar */
+export function spawnShockwave(targetEl, color = '#fbbf24', maxR = 88){
+  if(!acv || !targetEl) return;
+  if(!aW || !aH) resizeArenaFx();
+  const boardRect = acv.getBoundingClientRect();
+  const elRect = targetEl.getBoundingClientRect();
+  const ox = elRect.left - boardRect.left + elRect.width / 2;
+  const oy = elRect.top - boardRect.top + elRect.height / 2;
+
+  shockwaves.push({ x: ox, y: oy, maxR, life: 0, max: 0.44, color, lw: 4.5 });
+  shockwaves.push({ x: ox, y: oy, maxR: maxR * 0.68, life: -0.05, max: 0.38, color: '#ffffff', lw: 2.5 });
+}
+
+/* Traînée lumineuse directionnelle de l'attaquant vers la cible */
+export function spawnSlashTrail(fromEl, toEl, color = '#fbbf24', isCrit = false){
+  if(!acv || !fromEl || !toEl) return;
+  if(!aW || !aH) resizeArenaFx();
+  const boardRect = acv.getBoundingClientRect();
+  const fr = fromEl.getBoundingClientRect();
+  const tr = toEl.getBoundingClientRect();
+  const x1 = fr.left - boardRect.left + fr.width / 2;
+  const y1 = fr.top - boardRect.top + fr.height / 2;
+  const x2 = tr.left - boardRect.left + tr.width / 2;
+  const y2 = tr.top - boardRect.top + tr.height / 2;
+
+  slashes.push({ x1, y1, x2, y2, life: 0, max: 0.32, color, isCrit });
+  const steps = isCrit ? 12 : 8;
+  for(let i = 1; i <= steps; i++){
+    const t = i / (steps + 1);
+    const px = x1 + (x2 - x1) * t + (Math.random() - 0.5) * 14;
+    const py = y1 + (y2 - y1) * t + (Math.random() - 0.5) * 14;
+    sparks.push({
+      x: px, y: py,
+      vx: (Math.random() - 0.5) * 80,
+      vy: (Math.random() - 0.5) * 80,
+      r: isCrit ? 3.2 : 2.3,
+      life: -t * 0.1,
+      max: 0.28,
+      color: i % 2 === 0 ? '#ffffff' : color
     });
   }
 }
@@ -136,13 +181,58 @@ function step(dt, t){
     if(shoot.life > .8) shoot = null;
   }
 
-  /* particules d'impact de l'arène */
-  if(acx && sparks.length){
+  /* particules, ondes de choc et traînées d'impact de l'arène */
+  if(acx && (sparks.length || shockwaves.length || slashes.length)){
     acx.clearRect(0, 0, aW, aH);
     acx.globalCompositeOperation = 'lighter';
+
+    for(let i = slashes.length - 1; i >= 0; i--){
+      const sl = slashes[i];
+      sl.life += dt;
+      if(sl.life >= sl.max){ slashes.splice(i, 1); continue; }
+      const p = sl.life / sl.max;
+      const head = Math.min(1, p * 2.1);
+      const tail = Math.max(0, (p - 0.25) * 1.45);
+      const sx = sl.x1 + (sl.x2 - sl.x1) * tail;
+      const sy = sl.y1 + (sl.y2 - sl.y1) * tail;
+      const ex = sl.x1 + (sl.x2 - sl.x1) * head;
+      const ey = sl.y1 + (sl.y2 - sl.y1) * head;
+      const alpha = (1 - p) * 0.95;
+
+      const grad = acx.createLinearGradient(sx, sy, ex, ey);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.65, sl.color);
+      grad.addColorStop(1, '#ffffff');
+      acx.globalAlpha = alpha;
+      acx.strokeStyle = grad;
+      acx.lineWidth = sl.isCrit ? 6.5 : 4.2;
+      acx.lineCap = 'round';
+      acx.beginPath();
+      acx.moveTo(sx, sy);
+      acx.lineTo(ex, ey);
+      acx.stroke();
+    }
+
+    for(let i = shockwaves.length - 1; i >= 0; i--){
+      const sw = shockwaves[i];
+      sw.life += dt;
+      if(sw.life < 0) continue;
+      if(sw.life >= sw.max){ shockwaves.splice(i, 1); continue; }
+      const p = sw.life / sw.max;
+      const ease = 1 - Math.pow(1 - p, 3);
+      const radius = 10 + (sw.maxR - 10) * ease;
+      acx.globalAlpha = (1 - p) * 0.9;
+      acx.strokeStyle = sw.color;
+      acx.lineWidth = Math.max(1, sw.lw * (1 - p));
+      acx.beginPath();
+      acx.arc(sw.x, sw.y, radius, 0, Math.PI * 2);
+      acx.stroke();
+    }
+
     for(let i = sparks.length - 1; i >= 0; i--){
       const p = sparks[i];
       p.life += dt;
+      if(p.life < 0) continue;
       if(p.life >= p.max){ sparks.splice(i, 1); continue; }
       p.vx *= 0.94;
       p.vy = p.vy * 0.94 + 260 * dt;

@@ -63,34 +63,50 @@
     <div class="skip">touchez ▸ passer</div>
   </section>
 
-  <!-- ====== ÉCRAN 2 : Qwen Studio ====== -->
-  <section id="scr2" class="screen qwen gone">
-    <div class="q-field">
-      <span style="left:16%;--dx:4vmin;animation-duration:9s"></span>
-      <span style="left:42%;--dx:-5vmin;animation-duration:7s;animation-delay:1.4s"></span>
-      <span style="left:68%;--dx:3vmin;animation-duration:10s;animation-delay:.6s"></span>
-      <span style="left:84%;--dx:-4vmin;animation-duration:8s;animation-delay:2.2s"></span>
+  <!-- ====== ÉCRAN 2 : Google AI Studio ====== -->
+  <section id="scr2" class="screen aistudio gone">
+    <div class="ai-field">
+      <span style="left:14%;--dx:4vmin;animation-duration:9s;--c:#4285f4"></span>
+      <span style="left:36%;--dx:-5vmin;animation-duration:7.4s;animation-delay:1.2s;--c:#34a853"></span>
+      <span style="left:62%;--dx:3.5vmin;animation-duration:9.6s;animation-delay:.5s;--c:#fbbc05"></span>
+      <span style="left:82%;--dx:-4vmin;animation-duration:8.2s;animation-delay:1.9s;--c:#ea4335"></span>
     </div>
-    <div class="q-eyebrow">En collaboration avec</div>
-    <div class="q-wrap">
-      <div class="q-ring"></div>
-      <div class="q-ring2"></div>
-      <svg class="q-logo" viewBox="0 0 120 120" role="img" aria-label="Qwen Studio">
+    <div class="ai-eyebrow">En collaboration avec</div>
+    <div class="ai-wrap">
+      <div class="ai-aura"></div>
+      <div class="ai-ring"></div>
+      <div class="ai-ring2"></div>
+      <div class="ai-orbit"><i></i></div>
+      <svg class="ai-logo" viewBox="0 0 140 140" role="img" aria-label="Google AI Studio">
         <defs>
-          <linearGradient id="qg" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#a78bfa"/>
-            <stop offset="50%" stop-color="#6d6df8"/>
-            <stop offset="100%" stop-color="#38c6f4"/>
+          <linearGradient id="aiGradMain" x1="10%" y1="10%" x2="90%" y2="90%">
+            <stop offset="0%" stop-color="#34a853"/>
+            <stop offset="32%" stop-color="#38bdf8"/>
+            <stop offset="65%" stop-color="#4285f4"/>
+            <stop offset="85%" stop-color="#fbbc05"/>
+            <stop offset="100%" stop-color="#ea4335"/>
+          </linearGradient>
+          <linearGradient id="aiGradTrace" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#e0f2fe"/>
+            <stop offset="50%" stop-color="#60a5fa"/>
+            <stop offset="100%" stop-color="#fef08a"/>
           </linearGradient>
         </defs>
-        <path fill="url(#qg)" d="M60 4 C64.5 37 83 55.5 116 60 C83 64.5 64.5 83 60 116 C55.5 83 37 64.5 4 60 C37 55.5 55.5 37 60 4 Z"/>
-        <path fill="url(#qg)" opacity=".8" transform="rotate(45 60 60)"
-              d="M60 27 C62.5 45 75 57.5 93 60 C75 62.5 62.5 75 60 93 C57.5 75 45 62.5 27 60 C45 57.5 57.5 45 60 27 Z"/>
-        <circle cx="60" cy="60" r="5.5" fill="#eef"/>
+        <!-- Halo d'énergie tracé -->
+        <path class="ai-trace" fill="none" stroke="url(#aiGradTrace)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"
+              d="M66 14 C70.5 47 89 65.5 122 70 C89 74.5 70.5 93 66 126 C61.5 93 43 74.5 10 70 C43 65.5 61.5 47 66 14 Z"/>
+        <path class="ai-trace ai-trace-sub" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              d="M110 16 C112 28 118 34 130 36 C118 38 112 44 110 56 C108 44 102 38 90 36 C102 34 108 28 110 16 Z"/>
+        <!-- Étoile Google AI Studio lumineuse -->
+        <path class="ai-star-fill" fill="url(#aiGradMain)"
+              d="M66 14 C70.5 47 89 65.5 122 70 C89 74.5 70.5 93 66 126 C61.5 93 43 74.5 10 70 C43 65.5 61.5 47 66 14 Z"/>
+        <path class="ai-star-fill ai-star-sub" fill="url(#aiGradMain)"
+              d="M110 16 C112 28 118 34 130 36 C118 38 112 44 110 56 C108 44 102 38 90 36 C102 34 108 28 110 16 Z"/>
+        <circle class="ai-core" cx="66" cy="70" r="6" fill="#ffffff"/>
       </svg>
     </div>
-    <div class="q-name">QWEN <span class="st">STUDIO</span></div>
-    <div class="q-k">共同制作</div>
+    <div class="ai-name">GOOGLE <span class="st">AI STUDIO</span></div>
+    <div class="ai-k">共同開発</div>
     <div class="skip">touchez ▸ passer</div>
   </section>
 
@@ -110,6 +126,10 @@
 
   <!-- ====== ÉCRAN 4 : menus ====== -->
   <section id="scr4" class="screen menuscr gone">
+    <button type="button" id="menuMuteBtn" class="menu-audio-btn" aria-label="Activer ou couper le son" title="Son">
+      <svg class="svg-ic ic-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.2 5.8a8.8 8.8 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="svg-ic ic-sound-off hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+    </button>
     <div class="m-head">
       <h1 class="game-title">YORI</h1>
       <div class="t-k">遺産</div>
@@ -150,7 +170,7 @@
         <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Installer l’application</span>
       </button>
-      <div class="m-foot">© Pierre Valdeze × Qwen Studio — v1.0</div>
+      <div class="m-foot">© Pierre Valdeze × Google AI Studio — v1.0</div>
     </div>
   </section>
 
@@ -255,7 +275,10 @@
                 <span class="hud-name" id="enemyName">Maître Kage</span>
                 <span class="hud-hp hud-hp-enemy" id="enemyHpTxt"></span>
               </div>
-              <div class="hp-track"><div class="hp-fill hp-fill-enemy" id="enemyHpBar"></div></div>
+              <div class="hp-track">
+                <div class="hp-trail" id="enemyHpTrail"></div>
+                <div class="hp-fill hp-fill-enemy" id="enemyHpBar"></div>
+              </div>
             </div>
           </div>
           <div class="hud-ink">
@@ -276,6 +299,7 @@
             </button>
           </div>
         </div>
+        <div class="side-synergy" id="enemySynergies"></div>
         <div class="enemy-hand-wrap">
           <span class="side-sub-label">Main adverse</span>
           <div class="enemy-hand" id="enemyHand" title="Main de l'adversaire"></div>
@@ -314,9 +338,15 @@
           </div>
         </div>
 
-        <div class="duel-banner" id="duelBanner">
-          <span id="duelBannerTxt">Préparation du duel…</span>
-          <button type="button" class="banner-cancel hidden" id="cancelTargetBtn">Annuler</button>
+        <div class="arena-banner-row">
+          <button type="button" class="field-seal-btn empty" id="fieldSealBtn" title="Sceau de Terrain actif">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 6-8 12L4 9l8-6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+            <span id="fieldSealName">Aucun Sceau</span>
+          </button>
+          <div class="duel-banner" id="duelBanner">
+            <span id="duelBannerTxt">Préparation du duel…</span>
+            <button type="button" class="banner-cancel hidden" id="cancelTargetBtn">Annuler</button>
+          </div>
         </div>
 
         <div class="field-zone player-field">
@@ -337,7 +367,10 @@
                 <span class="hud-name hud-name-player">Vous (Scribe)</span>
                 <span class="hud-hp hud-hp-player" id="playerHpTxt"></span>
               </div>
-              <div class="hp-track"><div class="hp-fill hp-fill-player" id="playerHpBar"></div></div>
+              <div class="hp-track">
+                <div class="hp-trail" id="playerHpTrail"></div>
+                <div class="hp-fill hp-fill-player" id="playerHpBar"></div>
+              </div>
             </div>
           </div>
           <div class="hud-ink">
@@ -358,6 +391,8 @@
             </button>
           </div>
         </div>
+
+        <div class="side-synergy" id="playerSynergies"></div>
 
         <div class="side-legend" id="sideLegend">
           <div class="side-legend-title">Triangle des Affinités</div>
@@ -492,6 +527,10 @@
             <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Recommencer</span>
           </button>
+          <button type="button" class="pause-act" id="pauseAudio">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>Paramètres audio</span>
+          </button>
           <button type="button" class="pause-act danger" id="pauseSurrender">
             <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
             <span>Abandonner</span>
@@ -536,6 +575,37 @@
       </div>
     </div>
   </section>
+
+  <!-- ====== PARAMÈTRES AUDIO & BANDE-SON ====== -->
+  <div id="settingsOverlay" class="settings-modal" aria-hidden="true">
+    <div class="settings-card">
+      <button type="button" class="cv-close settings-close" id="settingsClose" aria-label="Fermer les paramètres">
+        <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+      </button>
+      <div class="settings-k">設定</div>
+      <h2 class="settings-title">Paramètres Audio</h2>
+      <p class="settings-sub">Réglez la bande-son et les effets, ou déposez vos pistes Google Flow Music dans <code>/src/assets/audio/</code>.</p>
+
+      <div class="settings-controls">
+        <label class="set-row">
+          <span class="set-lbl">Volume Musique <b id="musicVolVal">68%</b></span>
+          <input type="range" id="musicVolSlider" min="0" max="100" value="68">
+        </label>
+        <label class="set-row">
+          <span class="set-lbl">Volume Effets (SFX) <b id="sfxVolVal">85%</b></span>
+          <input type="range" id="sfxVolSlider" min="0" max="100" value="85">
+        </label>
+        <div class="set-toggles">
+          <button type="button" class="set-btn" id="settingsMuteBtn">Couper le son</button>
+          <button type="button" class="set-btn" id="settingsSynthBtn">Synthèse de secours : Active</button>
+          <button type="button" class="set-btn" id="settingsTestSfxBtn">Tester un effet</button>
+        </div>
+      </div>
+
+      <div class="settings-tracks-head">Pistes par écran (Google Flow Music)</div>
+      <div class="settings-tracks" id="settingsTracksList"></div>
+    </div>
+  </div>
 
   <!-- ====== BIENTÔT DISPONIBLE ====== -->
   <div id="soon" class="soon">
