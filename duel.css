@@ -932,3 +932,44 @@
 .gy-grid::-webkit-scrollbar{ display:none }
 .gy-grid .carte-shell{ font-size:1.05em }
 .gy-empty{ grid-column:1/-1; font-size:1.1em; color:#94a3b8; padding:2em 0 }
+
+/* ---------- Défi du Scribe (badge arène + briefing 3 duels) ---------- */
+.challenge-badge{
+  font-size:.76em; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+  padding:.18em .55em; border-radius:.45em;
+  background:linear-gradient(135deg, rgba(180,83,9,.55), rgba(124,45,18,.75));
+  border:1px solid rgba(251,191,36,.65); color:#fef08a; white-space:nowrap
+}
+.challenge-panel{ width:min(42em, 94vw) }
+.challenge-roster{
+  display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.85em;
+  margin:.75em 0 1.25em
+}
+.challenge-step{
+  position:relative; display:flex; flex-direction:column; align-items:center; gap:.45em;
+  padding:.75em .55em; border-radius:1em;
+  background:rgba(15,18,28,.88); border:1.5px solid color-mix(in srgb, var(--opp-accent, #e5b95c) 45%, rgba(255,255,255,.15));
+  text-align:center
+}
+.challenge-round-tag{
+  font-size:.74em; font-weight:800; letter-spacing:.08em; text-transform:uppercase;
+  color:#fde68a; background:rgba(120,53,15,.45); border:1px solid rgba(251,191,36,.4);
+  padding:.15em .55em; border-radius:.4em
+}
+.challenge-portrait{
+  width:5.4em; height:6.6em; border-radius:.75em; overflow:hidden; position:relative;
+  border:1.5px solid var(--opp-accent, #e5b95c); background:#0c0e16;
+  display:grid; place-items:center
+}
+.challenge-portrait img, .challenge-portrait .opp-svg-portrait{
+  width:100%; height:100%; object-fit:cover; object-position:center 18%; display:block
+}
+.challenge-opp-name{ font-family:var(--mystic); font-size:1.05em; font-weight:800; color:#fff; line-height:1.15 }
+.challenge-opp-diff{ font-size:.82em; font-weight:700; color:var(--opp-accent, #fde68a) }
+.challenge-opp-mod{ font-size:.76em; font-weight:600; color:#94a3b8 }
+@media (max-width: 560px){
+  .challenge-roster{ gap:.5em }
+  .challenge-portrait{ width:4.2em; height:5.2em }
+  .challenge-opp-name{ font-size:.92em }
+}
+

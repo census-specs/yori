@@ -58,6 +58,7 @@ const G = {
   selectedAttackerSlot: null,
   pendingConfirmAction: null,
   fieldSeal: null, // { card, ownerSide }
+  challenge: { active: false, round: 0, roster: [], playerHp: PV_JOUEUR },
   player: null,
   enemy: null
 };
@@ -73,26 +74,28 @@ function setHpText(sideKey, val){
   if(el) el.innerHTML = Math.max(0, Math.round(val)) + ' <em>/ ' + PV_JOUEUR + ' PV</em>';
 }
 
-function resetHpVisuals(){
+function resetHpVisuals(playerStartHp = PV_JOUEUR){
   ['player', 'enemy'].forEach(sk => {
     if(hpRaf[sk]){ cancelAnimationFrame(hpRaf[sk]); hpRaf[sk] = null; }
     if(hpHurtTimers[sk]){ clearTimeout(hpHurtTimers[sk]); hpHurtTimers[sk] = null; }
-    hpShown[sk] = PV_JOUEUR;
-    hpTarget[sk] = PV_JOUEUR;
+    const startVal = sk === 'player' ? Math.max(0, Math.min(PV_JOUEUR, playerStartHp)) : PV_JOUEUR;
+    const pct = (startVal / PV_JOUEUR * 100) + '%';
+    hpShown[sk] = startVal;
+    hpTarget[sk] = startVal;
     const txt = $(sk === 'enemy' ? '#enemyHpTxt' : '#playerHpTxt');
     const bar = $(sk === 'enemy' ? '#enemyHpBar' : '#playerHpBar');
     const trail = $(sk === 'enemy' ? '#enemyHpTrail' : '#playerHpTrail');
     const hud = getAvatarTargetEl(sk);
     txt?.classList.remove('hp-hurt');
     hud?.classList.remove('hit-pulse');
-    if(bar) bar.style.width = '100%';
+    if(bar) bar.style.width = pct;
     if(trail){
       trail.style.transition = 'none';
-      trail.style.width = '100%';
+      trail.style.width = pct;
       void trail.offsetWidth;
       trail.style.transition = '';
     }
-    setHpText(sk, PV_JOUEUR);
+    setHpText(sk, startVal);
   });
 }
 
@@ -335,6 +338,10 @@ function getEffectiveAtk(sideKey, slotIdx){
   const syn = getFamilySynergies(sideKey);
   atk += syn.atk[inst.famille] || 0;
 
+  if(G.challenge.active && sideKey === 'enemy' && G.challenge.round > 0){
+    atk += G.challenge.round * 150;
+  }
+
   return Math.max(0, atk);
 }
 
@@ -350,6 +357,10 @@ function getEffectiveDef(sideKey, slotIdx){
 
   const syn = getFamilySynergies(sideKey);
   def += syn.def[inst.famille] || 0;
+
+  if(G.challenge.active && sideKey === 'enemy' && G.challenge.round > 0){
+    def += G.challenge.round * 150;
+  }
 
   return Math.max(0, def);
 }
@@ -799,6 +810,16 @@ function renderHud(){
       sealName.textContent = 'Aucun Sceau';
     }
   }
+
+  /* Badge Défi du Scribe */
+  const chBadge = $('#challengeBadge');
+  if(chBadge){
+    chBadge.classList.toggle('hidden', !G.challenge.active);
+    if(G.challenge.active){
+      const bonusTxt = G.challenge.round > 0 ? ` (+${G.challenge.round * 150})` : '';
+      chBadge.textContent = `DÉFI ${G.challenge.round + 1}/3${bonusTxt}`;
+    }
+  }
 }
 
 function renderAll(){
@@ -811,9 +832,48 @@ function renderAll(){
   renderHud();
 }
 
+/* ---------- Défi du Scribe (3 duels aléatoires enchaînés, 8000 PV) ---------- */
+function pickRandomFromIds(ids){
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  return getOpponentById(id);
+}
+
+function rollScribeChallengeRoster(){
+  const tier1 = pickRandomFromIds(['renji', 'sora', 'sextus', 'aoi', 'tetsuo']);
+  const tier2Pool = ['sextus', 'aoi', 'tetsuo', 'euclide', 'kage'].filter(id => id !== tier1.id);
+  const tier2 = pickRandomFromIds(tier2Pool);
+  const tier3 = pickRandomFromIds(['kenji', 'hypatie', 'yori']);
+  return [tier1, tier2, tier3];
+}
+
+function renderChallengeRoster(){
+  const wrap = $('#challengeRoster');
+  if(!wrap) return;
+  wrap.innerHTML = '';
+  const mods = ['Échauffement', '+150 ATK/DEF · 4 Encres', '+300 ATK/DEF · 5 Encres'];
+  G.challenge.roster.forEach((opp, idx) => {
+    const step = document.createElement('div');
+    step.className = 'challenge-step';
+    step.style.setProperty('--opp-accent', opp.accent || '#e5b95c');
+    step.innerHTML = `
+      <span class="challenge-round-tag">Duel ${idx + 1}/3</span>
+      <div class="challenge-portrait">${renderOpponentPortrait(opp)}</div>
+      <div class="challenge-opp-name">${opp.nom}</div>
+      <div class="challenge-opp-diff">${opp.difficulte}</div>
+      <div class="challenge-opp-mod">${mods[idx]}</div>
+    `;
+    bindPortraitFallback(step.querySelector('.challenge-portrait'));
+    wrap.appendChild(step);
+  });
+}
+
 /* ---------- Shifumi d'ouverture rythmé (3 temps) ---------- */
-function startMatchWithOpponent(oppId){
+function startMatchWithOpponent(oppId, opts = {}){
   closeOpponentDetail();
+  closeOverlay('#scribeChallengeOverlay');
+  if(!opts.keepChallenge){
+    G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+  }
   G.opponent = getOpponentById(oppId);
   G.inLobby = false;
   duelGen++;
@@ -823,8 +883,13 @@ function startMatchWithOpponent(oppId){
   G.selectedAttackerSlot = null;
   G.fieldSeal = null;
 
+  const startHp = G.challenge.active ? Math.max(1, G.challenge.playerHp) : PV_JOUEUR;
   G.player = makeSideState('Vous (Scribe)', STARTER_DECK_IDS);
+  G.player.hp = startHp;
   G.enemy = makeSideState(G.opponent.nom, G.opponent.deck);
+  if(G.challenge.active && G.challenge.round > 0){
+    G.enemy.ink = Math.min(ANCRE_MAX, INK_START + G.challenge.round);
+  }
   G.turn = 1;
   G.firstTurnMatch = true;
   G.shifumiAnimating = false;
@@ -833,11 +898,15 @@ function startMatchWithOpponent(oppId){
   $('#duelLobby').classList.add('hidden');
   $('#arenaBoard').classList.remove('hidden');
   syncArenaFxSize();
-  resetHpVisuals();
+  resetHpVisuals(startHp);
 
-  $('#pauseOppSub').textContent = `Duel en cours — ${G.opponent.nom}`;
+  $('#pauseOppSub').textContent = G.challenge.active
+    ? `Défi du Scribe (${G.challenge.round + 1}/3) — ${G.opponent.nom}`
+    : `Duel en cours — ${G.opponent.nom}`;
   renderAll();
-  setBanner(`Shifumi d’ouverture contre ${G.opponent.nom}…`);
+  setBanner(G.challenge.active
+    ? `Défi du Scribe (${G.challenge.round + 1}/3) — Shifumi contre ${G.opponent.nom}…`
+    : `Shifumi d’ouverture contre ${G.opponent.nom}…`);
   openShifumi();
   whoosh(.08);
   playMusicScene(G.opponent.isBoss ? 'boss' : 'duel');
@@ -2551,9 +2620,43 @@ function endDuel(win, title, desc){
   closeOverlay('#graveyardOverlay');
   closePauseOverlay();
 
-  $('#resultKanji').textContent = win ? '勝利' : '敗北';
-  $('#resultTitle').textContent = title;
-  $('#resultDesc').textContent = desc;
+  const restartSpan = $('#resultRestart span');
+  const lobbyBtn = $('#resultLobby');
+  const menuTxt = $('#resultMenuTxt');
+
+  if(G.challenge.active){
+    G.challenge.playerHp = Math.max(0, G.player?.hp ?? G.challenge.playerHp);
+    if(lobbyBtn) lobbyBtn.classList.add('hidden');
+    if(win && G.challenge.round < 2){
+      const nextIdx = G.challenge.round + 1;
+      const nextOpp = G.challenge.roster[nextIdx];
+      $('#resultKanji').textContent = '勝利';
+      $('#resultTitle').textContent = `Manche ${G.challenge.round + 1}/3 remportée !`;
+      $('#resultDesc').textContent = `PV conservés : ${G.challenge.playerHp} / ${PV_JOUEUR} · Prochain adversaire (${nextIdx + 1}/3) : ${nextOpp.nom} (${nextOpp.difficulte}).`;
+      if(restartSpan) restartSpan.textContent = `Duel suivant (${nextIdx + 1}/3)`;
+      if(menuTxt) menuTxt.textContent = 'Abandonner le défi';
+    } else if(win && G.challenge.round === 2){
+      $('#resultKanji').textContent = '勝利';
+      $('#resultTitle').textContent = 'Défi du Scribe Accompli !';
+      $('#resultDesc').textContent = `Vous avez enchaîné les 3 duels avec ${G.challenge.playerHp} PV restants sur ${PV_JOUEUR} !`;
+      if(restartSpan) restartSpan.textContent = 'Nouveau Défi';
+      if(menuTxt) menuTxt.textContent = 'Menu principal';
+    } else {
+      $('#resultKanji').textContent = '敗北';
+      $('#resultTitle').textContent = 'Défi du Scribe Échoué';
+      $('#resultDesc').textContent = `${desc} (Manche ${G.challenge.round + 1}/3)`;
+      if(restartSpan) restartSpan.textContent = 'Nouveau Défi';
+      if(menuTxt) menuTxt.textContent = 'Menu principal';
+    }
+  } else {
+    $('#resultKanji').textContent = win ? '勝利' : '敗北';
+    $('#resultTitle').textContent = title;
+    $('#resultDesc').textContent = desc;
+    if(restartSpan) restartSpan.textContent = 'Rejouer';
+    if(lobbyBtn) lobbyBtn.classList.remove('hidden');
+    if(menuTxt) menuTxt.textContent = 'Menu principal';
+  }
+
   openOverlay('#duelResultOverlay');
   fanfare(win);
 }
@@ -2562,10 +2665,13 @@ function endDuel(win, title, desc){
 const CONFIRM_ACTIONS = {
   restart: {
     title: 'Recommencer ?',
-    desc: 'La partie en cours sera réinitialisée contre le même adversaire.',
+    desc: 'La partie en cours sera réinitialisée.',
     okLabel: 'Recommencer',
     danger: false,
-    run: () => startMatchWithOpponent(G.opponent.id)
+    run: () => {
+      if(G.challenge.active) openScribeChallenge();
+      else startMatchWithOpponent(G.opponent.id);
+    }
   },
   surrender: {
     title: 'Abandonner ?',
@@ -2654,7 +2760,7 @@ function closeOverlay(sel){
 }
 
 function closeAllDuelModals(){
-  ['#oppDetailOverlay', '#shifumiOverlay', '#drawChoiceOverlay', '#cardActionOverlay',
+  ['#oppDetailOverlay', '#scribeChallengeOverlay', '#shifumiOverlay', '#drawChoiceOverlay', '#cardActionOverlay',
    '#effectChoiceOverlay', '#graveyardOverlay', '#duelPauseOverlay', '#duelResultOverlay']
     .forEach(closeOverlay);
   closeInspector();
@@ -2747,10 +2853,27 @@ export function initDuel(){
     }
   });
 
+  /* Défi du Scribe (briefing 3 duels) */
+  $('#challengeBackBtn')?.addEventListener('click', () => { closeOverlay('#scribeChallengeOverlay'); closeDuel(); });
+  $('#challengeStartBtn')?.addEventListener('click', () => {
+    if(!G.challenge.active || !G.challenge.roster.length) return;
+    startMatchWithOpponent(G.challenge.roster[G.challenge.round].id, { keepChallenge: true });
+  });
+
   /* Résultat */
   $('#resultRestart').addEventListener('click', () => {
     closeOverlay('#duelResultOverlay');
-    startMatchWithOpponent(G.opponent.id);
+    if(G.challenge.active){
+      const wonLast = G.enemy && G.enemy.hp <= 0;
+      if(wonLast && G.challenge.round < 2){
+        G.challenge.round += 1;
+        startMatchWithOpponent(G.challenge.roster[G.challenge.round].id, { keepChallenge: true });
+      } else {
+        openScribeChallenge();
+      }
+    } else {
+      startMatchWithOpponent(G.opponent.id);
+    }
   });
   $('#resultLobby').addEventListener('click', () => {
     closeOverlay('#duelResultOverlay');
@@ -2764,16 +2887,45 @@ export function initDuel(){
 }
 
 export function openDuel(){
+  G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
   showLobby();
   const s = $('#scr6');
   s.classList.remove('gone'); s.classList.add('live');
   whoosh(.08); tap();
 }
 
+export function openScribeChallenge(){
+  duelGen++;
+  G.inLobby = false;
+  G.busyCombat = false;
+  G.paused = false;
+  G.phase = 'LOBBY';
+  G.targetMode = null;
+  G.selectedAttackerSlot = null;
+  G.fieldSeal = null;
+  G.challenge = {
+    active: true,
+    round: 0,
+    roster: rollScribeChallengeRoster(),
+    playerHp: PV_JOUEUR
+  };
+  resetHpVisuals(PV_JOUEUR);
+  closeAllDuelModals();
+  $('#duelLobby').classList.add('hidden');
+  $('#arenaBoard').classList.add('hidden');
+  renderChallengeRoster();
+  const s = $('#scr6');
+  s.classList.remove('gone'); s.classList.add('live');
+  openOverlay('#scribeChallengeOverlay');
+  whoosh(.08); tap();
+  playMusicScene('lobby');
+}
+
 export function closeDuel(){
   duelGen++;
   G.busyCombat = false;
   G.paused = false;
+  G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
   resetHpVisuals();
   closeAllDuelModals();
   const s = $('#scr6');
@@ -2785,6 +2937,11 @@ export function closeDuel(){
 export function isDuelOpen(){ return !$('#scr6').classList.contains('gone'); }
 
 export function handleDuelEscape(){
+  if($('#scribeChallengeOverlay')?.classList.contains('open')){
+    closeOverlay('#scribeChallengeOverlay');
+    closeDuel();
+    return;
+  }
   if(G.inLobby){
     if($('#oppDetailOverlay').classList.contains('open')){ closeOpponentDetail(); tap(); return; }
     closeDuel();

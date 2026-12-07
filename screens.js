@@ -7,7 +7,7 @@ import {
 } from './audio.js';
 import { spawnBurst } from './particles.js';
 import { openCollection, closeCollection, isCollectionOpen, closeViewer, isViewerOpen } from './cards.js';
-import { openDuel, isDuelOpen, handleDuelEscape } from './duel.js';
+import { openDuel, openScribeChallenge, isDuelOpen, handleDuelEscape } from './duel.js';
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -131,13 +131,6 @@ function syncAudioUi(p, tracks){
   synthBtn.textContent = p.synthFallback ? 'Synthèse de secours : Active' : 'Synthèse de secours : Off';
   synthBtn.classList.toggle('active', p.synthFallback);
 
-  const menuBtn = $('#menuMuteBtn');
-  if(menuBtn){
-    menuBtn.classList.toggle('is-muted', p.muted);
-    menuBtn.querySelector('.ic-sound-on')?.classList.toggle('hidden', p.muted);
-    menuBtn.querySelector('.ic-sound-off')?.classList.toggle('hidden', !p.muted);
-  }
-
   const list = $('#settingsTracksList');
   if(list){
     list.innerHTML = '';
@@ -181,17 +174,11 @@ export function initScreens(){
       initAudio();
       if(b.dataset.action === 'collection'){ openCollection(); return; }
       if(b.dataset.mode === 'duel'){ openDuel(); return; }
+      if(b.dataset.mode === 'defi'){ openScribeChallenge(); return; }
       if(b.dataset.mode === 'parametres'){ openSettings(); return; }
       openSoon(b.dataset.mode);
     }));
   $('#soonBack').addEventListener('click', closeSoon);
-
-  $('#menuMuteBtn')?.addEventListener('click', () => {
-    initAudio();
-    const curPrefs = getAudioPrefs();
-    setAudioPrefs({ muted: !curPrefs.muted });
-    tap();
-  });
 
   $('#settingsClose')?.addEventListener('click', closeSettings);
   settingsEl?.addEventListener('click', e => { if(e.target === settingsEl) closeSettings(); });

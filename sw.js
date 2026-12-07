@@ -1,7 +1,7 @@
 /* ============================================================
    sw.js — Service Worker Hors-ligne pour YORI v1
    ============================================================ */
-const CORE_CACHE = 'yori-v1.2-core';
+const CORE_CACHE = 'yori-v1.3-core';
 const FONT_CACHE = 'yori-v1-fonts';
 
 const PRECACHE_URLS = [
