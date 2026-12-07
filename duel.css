@@ -1,0 +1,222 @@
+/* ============================================================
+   duel.css — Arène de Duel (d'après la maquette mobile "Encre & Or")
+   Pierre Valdeze × Qwen Studio
+   Toutes les tailles sont relatives (em) : 1em = 1/39 de la largeur
+   de référence (châssis 390px de la maquette), l'arène tient donc
+   dans l'écran sans défilement, du mobile au desktop.
+   ============================================================ */
+
+.duelscr{
+  --dw:min(100vw, 46.2vh);
+  --gold:#e5b95c; --gold-bright:#ffe08a; --gold-dim:#7c622b;
+  --aff-force:#ef4444; --aff-strat:#3b82f6; --aff-speed:#10b981;
+  --mystic:'Cinzel', serif; --dkanji:'Noto Serif JP', serif; --dui:'Plus Jakarta Sans', sans-serif;
+  z-index:3; display:block;
+  font-family:var(--dui); color:#f3f4f6;
+  font-size:max(4px, calc(var(--dw)/39));
+  background:
+    radial-gradient(circle at 20% 20%, rgba(229,185,92,.06) 0%, transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(59,130,246,.06) 0%, transparent 45%), #090a0f;
+  transition:opacity .5s ease, transform .5s cubic-bezier(.2,.8,.25,1), visibility 0s;
+}
+@supports (height:1dvh){ .duelscr{ --dw:min(100vw, 46.2dvh); } }
+.duelscr.gone{ transform:scale(1.05);
+  transition:opacity .45s ease, transform .45s ease, visibility 0s linear .45s }
+
+/* ---------- plateau ---------- */
+.arena-board{
+  position:relative; width:var(--dw); height:100%; margin:0 auto;
+  display:flex; flex-direction:column; justify-content:space-between;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(30,35,48,.85) 0%, rgba(12,14,20,.98) 100%),
+    repeating-linear-gradient(0deg, rgba(229,185,92,.03) 0 1px, transparent 1px 3.6em),
+    repeating-linear-gradient(90deg, rgba(229,185,92,.03) 0 1px, transparent 1px 3.6em);
+  padding:.8em 1em .6em; overflow:hidden;
+}
+.ink-watermark{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:24em; height:24em; border-radius:50%;
+  background:radial-gradient(circle, rgba(229,185,92,.05) 0%, transparent 70%);
+  border:1px dashed rgba(229,185,92,.12); pointer-events:none; z-index:0 }
+
+/* ---------- HUD & jauges ---------- */
+.hud-bar{ position:relative; z-index:10;
+  background:linear-gradient(180deg, rgba(24,28,38,.92), rgba(15,17,24,.95));
+  border:1px solid rgba(229,185,92,.28); border-radius:1.4em;
+  padding:.6em 1em; box-shadow:0 .4em 1.2em rgba(0,0,0,.45) }
+.hud-main{ display:flex; align-items:center; gap:.8em }
+.hud-avatar{ flex:0 0 auto; width:3.2em; height:3.2em; border-radius:50%;
+  display:grid; place-items:center; font-family:var(--dkanji); font-weight:900; font-size:1.4em }
+.hud-avatar-enemy{ background:linear-gradient(135deg,#7f1d1d,#0f172a);
+  border:1px solid rgba(248,113,113,.6); color:#fecaca }
+.hud-avatar-player{ background:linear-gradient(135deg,#f59e0b,#0f172a);
+  border:1px solid #ffe08a; color:#fef3c7 }
+.hud-info{ flex:1; min-width:0 }
+.hud-names{ display:flex; align-items:center; justify-content:space-between; gap:.8em }
+.hud-name{ font-size:1.2em; font-weight:700; color:#e2e8f0; white-space:nowrap }
+.hud-name-player{ color:#fff; font-weight:800 }
+.hud-hp{ font-size:1.1em; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap }
+.hud-hp-enemy{ color:#f87171 }
+.hud-hp-player{ color:#fcd34d }
+.hud-hp em{ font-style:normal; font-weight:500; color:#94a3b8 }
+.hp-track{ width:100%; height:1em; background:#090a0e; border-radius:999px;
+  border:1px solid rgba(255,255,255,.12); overflow:hidden; margin-top:.4em }
+.hp-fill{ height:100%; border-radius:999px; transition:width .4s cubic-bezier(.22,1,.36,1) }
+.hp-fill-player{ background:linear-gradient(90deg,#b45309,#f59e0b,#fde047);
+  box-shadow:0 0 1em rgba(245,158,11,.6) }
+.hp-fill-enemy{ background:linear-gradient(90deg,#991b1b,#ef4444,#fca5a5);
+  box-shadow:0 0 1em rgba(239,68,68,.6) }
+
+.hud-ink{ display:flex; align-items:center; justify-content:space-between; gap:.8em;
+  margin-top:.6em; padding-top:.5em; border-top:1px solid rgba(30,41,59,.8) }
+.hud-ink-label{ font-size:1em; text-transform:uppercase; letter-spacing:.1em; font-weight:700; color:#94a3b8 }
+.hud-ink-label-player{ color:var(--gold); font-weight:800 }
+.hud-ink-controls{ display:flex; align-items:center; gap:.5em }
+.ink-btn{ width:2em; height:2em; border-radius:.4em; background:#1e293b; border:1px solid #334155;
+  color:#cbd5e1; font-size:1em; font-weight:700; display:grid; place-items:center; transition:transform .15s }
+.ink-btn:active{ transform:scale(.9) }
+.ink-drops{ display:flex; align-items:center; gap:.8em }
+.ink-count{ font-size:1.1em; font-weight:800; color:#38bdf8; background:rgba(8,47,73,.6);
+  border:1px solid rgba(56,189,248,.4); padding:.1em .8em; border-radius:.5em;
+  font-variant-numeric:tabular-nums; white-space:nowrap }
+.ink-drop{ width:1.3em; height:1.3em; border-radius:0 50% 50% 50%; transform:rotate(45deg);
+  transition:all .3s ease; position:relative }
+.ink-drop.active{ background:radial-gradient(circle at 35% 35%, #67e8f9 0%, #0284c7 45%, #090d16 90%);
+  border:1px solid var(--gold-bright);
+  box-shadow:0 0 .8em rgba(56,189,248,.75), inset 0 0 .3em #fff }
+.ink-drop.empty{ background:rgba(15,18,25,.8); border:1px solid rgba(229,185,92,.25); opacity:.5 }
+
+/* ---------- main adverse (éventail serré) ---------- */
+.enemy-hand{ display:flex; align-items:center; padding-left:.8em; flex:0 0 auto }
+.enemy-hand-card{ width:5em; height:7em; border-radius:.5em;
+  background:linear-gradient(135deg,#252938,#0f1118); border:1px solid var(--gold-dim);
+  box-shadow:0 .3em .6em rgba(0,0,0,.6); margin-left:-1.66em;
+  display:grid; place-items:center; font-family:var(--mystic); font-size:.6em; font-weight:800;
+  letter-spacing:.04em; color:var(--gold) }
+.enemy-hand-card:first-child{ margin-left:0; transform:rotate(8deg) }
+.enemy-hand-card:nth-child(2){ transform:rotate(4deg) translateY(.33em) }
+.enemy-hand-card:nth-child(3){ transform:translateY(.5em) }
+.enemy-hand-card:nth-child(4){ transform:rotate(-4deg) translateY(.33em) }
+.enemy-hand-card:nth-child(5){ transform:rotate(-8deg) }
+
+/* ---------- terrain ---------- */
+.duel-zone{ position:relative; z-index:5; display:flex; flex-direction:column; gap:.5em }
+.field-zone{ display:flex; flex-direction:column; gap:.4em }
+.field-row{ display:flex; justify-content:center; align-items:center; gap:.6em }
+.card-slot{ width:7.8em; height:10.2em; border-radius:.8em;
+  border:1px dashed rgba(229,185,92,.25); background:rgba(10,12,18,.45);
+  display:grid; place-items:center; position:relative; transition:all .2s ease }
+.card-slot::after{ content:'印'; font-family:var(--dkanji); font-size:1.4em; color:rgba(229,185,92,.14) }
+.card-slot.back-slot{ width:7.4em; height:4.4em; border-color:rgba(148,163,184,.22);
+  background:rgba(15,18,26,.55) }
+.card-slot.back-slot::after{ content:'伏'; font-size:1.1em }
+
+/* ---------- carte YORI ---------- */
+.yori-card{ width:7.8em; height:10.2em; border-radius:.8em;
+  background:linear-gradient(145deg,#232734 0%,#13161f 100%);
+  border:.15em solid var(--gold); box-shadow:0 .4em 1em rgba(0,0,0,.65);
+  position:relative; display:flex; flex-direction:column; justify-content:space-between;
+  padding:.3em; cursor:pointer;
+  transition:transform .22s cubic-bezier(.34,1.56,.64,1), box-shadow .22s ease, opacity .25s ease, filter .25s ease }
+.yori-card:hover,.yori-card:active{ transform:translateY(-.4em) scale(1.05); z-index:30 }
+.yori-card[data-affinity="force"]{ border-color:var(--aff-force); box-shadow:0 .3em 1em rgba(239,68,68,.45) }
+.yori-card[data-affinity="strategie"]{ border-color:var(--aff-strat); box-shadow:0 .3em 1em rgba(59,130,246,.45) }
+.yori-card[data-affinity="vitesse"]{ border-color:var(--aff-speed); box-shadow:0 .3em 1em rgba(16,185,129,.45) }
+.card-cost{ position:absolute; top:-.5em; left:-.5em; width:1.9em; height:1.9em; border-radius:50%;
+  background:radial-gradient(circle at 30% 30%, #38bdf8, #0369a1 60%, #08090d 100%);
+  border:.15em solid var(--gold-bright); color:#fff; font-size:1em; font-weight:800;
+  display:grid; place-items:center; box-shadow:0 .2em .5em rgba(0,0,0,.8); z-index:2 }
+.card-aff-badge{ position:absolute; top:-.5em; right:-.5em; width:2.1em; height:2.1em; border-radius:50%;
+  font-size:.9em; display:grid; place-items:center; border:1px solid rgba(255,255,255,.5);
+  box-shadow:0 .2em .4em rgba(0,0,0,.7); z-index:2 }
+.card-art-frame{ flex:1; margin-top:.6em; border-radius:.5em;
+  background:radial-gradient(circle at center, rgba(255,255,255,.07) 0%, rgba(0,0,0,.45) 100%);
+  border:1px solid rgba(229,185,92,.22);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  position:relative; overflow:hidden }
+.card-symbol{ font-size:2.6em; font-weight:900; line-height:1; color:#f8fafc;
+  text-shadow:0 .2em .6em rgba(0,0,0,.9) }
+.card-symbol.f-mystic{ font-family:var(--mystic) }
+.card-symbol.f-kanji{ font-family:var(--dkanji) }
+.card-type-tag{ font-size:.7em; text-transform:uppercase; letter-spacing:.06em;
+  color:var(--gold); margin-top:.2em; opacity:.85 }
+.card-stats{ display:flex; justify-content:space-between; align-items:center;
+  font-size:.85em; font-weight:800; padding:.1em .3em 0; color:#e2e8f0 }
+.st-atk{ color:#fcd34d }
+.st-def{ color:#7dd3fc }
+
+/* ---------- carte posée face cachée ---------- */
+.card-back{ width:7.2em; height:4.2em; border-radius:.6em;
+  background:radial-gradient(circle at center, #1e2230 0%, #0c0e14 100%);
+  border:.15em solid var(--gold-dim); box-shadow:0 .3em .8em rgba(0,0,0,.7);
+  display:grid; place-items:center; position:relative; cursor:pointer; transition:transform .2s ease }
+.card-back.owned{ border-color:var(--gold) }
+.card-back::before{ content:''; position:absolute; inset:.3em;
+  border:1px solid rgba(229,185,92,.2); border-radius:.4em; pointer-events:none }
+.card-back:hover{ transform:scale(1.06); border-color:var(--gold) }
+.card-back-seal{ width:4em; height:4em; border-radius:50%; border:1px solid rgba(229,185,92,.55);
+  display:grid; place-items:center; font-family:var(--mystic); font-size:.65em; font-weight:800;
+  letter-spacing:.04em; color:var(--gold); background:rgba(229,185,92,.08);
+  box-shadow:inset 0 0 .6em rgba(229,185,92,.2); transform:rotate(-90deg) }
+
+/* ---------- main du joueur (éventail) ---------- */
+.player-hand{ position:relative; z-index:25; height:10.6em;
+  display:flex; justify-content:center; align-items:flex-end; padding:0 .6em .2em; margin-top:.2em }
+.hand-card{ width:6.6em; height:9.2em; margin:0 -1em; transform-origin:bottom center;
+  transition:all .25s cubic-bezier(.22,1,.36,1); flex-shrink:0 }
+.hand-card:nth-child(1){ transform:rotate(-12deg) translateY(.9em) }
+.hand-card:nth-child(2){ transform:rotate(-8deg) translateY(.4em) }
+.hand-card:nth-child(3){ transform:rotate(-4deg) translateY(.1em) }
+.hand-card:nth-child(4){ transform:translateY(0) }
+.hand-card:nth-child(5){ transform:rotate(4deg) translateY(.1em) }
+.hand-card:nth-child(6){ transform:rotate(8deg) translateY(.4em) }
+.hand-card:nth-child(7){ transform:rotate(12deg) translateY(.9em) }
+.hand-card:hover,.hand-card.selected{ transform:translateY(-1.8em) scale(1.14) rotate(0deg) !important;
+  z-index:40 }
+.hand-card.playable{ box-shadow:0 0 1.4em rgba(56,189,248,.55), 0 .6em 1.2em rgba(0,0,0,.8) }
+.hand-card.unplayable{ filter:grayscale(.85) brightness(.6); opacity:.72 }
+.hand-card.unplayable .card-cost{ background:#450a0a; border-color:#ef4444; color:#fca5a5 }
+
+/* ---------- ligne médiane ---------- */
+.center-divider{ position:relative; z-index:15; display:flex; align-items:center;
+  justify-content:space-between; gap:.4em; padding:.2em .4em; margin:.1em 0 }
+.divider-line{ flex:1; height:1px;
+  background:linear-gradient(90deg, transparent, rgba(229,185,92,.45), transparent) }
+.turn-indicator{ display:flex; align-items:center; gap:.6em; background:#151822;
+  border:1px solid rgba(229,185,92,.4); border-radius:999px; padding:.4em 1em;
+  box-shadow:0 .2em 1em rgba(0,0,0,.6) }
+.turn-dot{ width:.8em; height:.8em; border-radius:50%; background:#34d399;
+  animation:duelPing 1.2s ease-out infinite }
+@keyframes duelPing{ 0%{transform:scale(1);opacity:.9} 70%,100%{transform:scale(1.9);opacity:0} }
+.turn-indicator span{ font-size:1em; font-weight:800; color:var(--gold);
+  font-family:var(--mystic); white-space:nowrap }
+.triangle-pill{ display:flex; align-items:center; gap:.5em; background:rgba(15,18,26,.95);
+  border:1px solid rgba(229,185,92,.45); border-radius:999px; padding:.3em 1em;
+  box-shadow:0 .2em 1em rgba(0,0,0,.6); cursor:pointer; transition:transform .2s ease;
+  font-size:1em; color:inherit }
+.triangle-pill:hover{ transform:scale(1.05); border-color:var(--gold-bright) }
+.tri-arrow{ color:#94a3b8; font-size:.8em }
+.turn-btn{ background:linear-gradient(135deg,#d97706,#b45309); border:1px solid var(--gold-bright);
+  color:#fff; font-family:var(--mystic); font-size:.95em; font-weight:800; letter-spacing:.05em;
+  padding:.4em 1em; border-radius:999px; box-shadow:0 0 1.2em rgba(217,119,6,.45);
+  cursor:pointer; transition:all .2s ease; white-space:nowrap }
+.turn-btn:active{ transform:scale(.95) }
+
+/* ---------- infobulle d'inspection ---------- */
+.inspector-toast{ position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%) scale(.92);
+  width:86%; background:rgba(14,17,25,.96); border:.15em solid var(--gold);
+  border-radius:1.6em; padding:1.4em; box-shadow:0 2em 5em rgba(0,0,0,.9); z-index:100;
+  opacity:0; pointer-events:none; transition:all .22s ease;
+  backdrop-filter:blur(.8em); -webkit-backdrop-filter:blur(.8em) }
+.inspector-toast.visible{ opacity:1; pointer-events:auto; transform:translate(-50%,-50%) scale(1) }
+.insp-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:.8em;
+  border-bottom:1px solid #1e293b; padding-bottom:.8em; margin-bottom:.8em }
+.insp-category{ display:block; font-size:1em; text-transform:uppercase;
+  letter-spacing:.1em; font-weight:700; color:var(--gold) }
+.insp-title{ font-family:var(--mystic); font-size:1.6em; font-weight:700; color:#fff;
+  margin:.2em 0 0; line-height:1.2 }
+.insp-cost{ font-size:1.2em; font-weight:800; background:rgba(8,47,73,.9); color:#7dd3fc;
+  border:1px solid rgba(56,189,248,.5); padding:.15em .8em; border-radius:999px; white-space:nowrap }
+.insp-aff{ margin-bottom:.8em; font-size:1.2em; font-weight:700; color:#cbd5e1 }
+.insp-desc{ font-size:1.2em; color:#cbd5e1; line-height:1.625; white-space:pre-line; margin:0 }
+.insp-foot{ margin-top:1.2em; text-align:center; font-size:1em; color:#64748b }
