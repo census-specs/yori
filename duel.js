@@ -2413,6 +2413,9 @@ async function executeAttack(attSideKey, attSlot, defSideKey, defSlot /* null = 
       if(!(await waitPaused(defSide.hp <= 0 ? 520 : 320, gen))) return;
       renderAll();
       checkGameOver();
+      if(G.tutorial.active && attSideKey === 'player' && G.phase !== 'GAME_OVER' && getTutStep()?.kind === 'attack'){
+        advanceTutorialStep();
+      }
       return;
     }
 

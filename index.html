@@ -203,8 +203,16 @@
       </div>
       <div class="col-count" id="colCount"></div>
     </header>
+    <div class="col-filters" id="colFilters" role="tablist" aria-label="Filtrer par famille">
+      <button type="button" class="col-filter-btn active" data-fam="all" role="tab" aria-selected="true">Toutes</button>
+      <button type="button" class="col-filter-btn" data-fam="nombre" role="tab" aria-selected="false">Chiffres</button>
+      <button type="button" class="col-filter-btn" data-fam="lettre" role="tab" aria-selected="false">Lettres</button>
+      <button type="button" class="col-filter-btn" data-fam="romain" role="tab" aria-selected="false">Romains</button>
+      <button type="button" class="col-filter-btn" data-fam="kanji" role="tab" aria-selected="false">Kanjis</button>
+      <button type="button" class="col-filter-btn" data-fam="grec" role="tab" aria-selected="false">Grecques</button>
+    </div>
     <div class="col-grid" id="colGrid"></div>
-    <div class="col-hint">Touchez une carte pour lire son histoire</div>
+    <div class="col-hint">Touchez une carte pour l’ouvrir en plein écran</div>
   </section>
 
   <!-- ====== ÉCRAN 6 : ARÈNE DE DUEL ====== -->
@@ -810,13 +818,51 @@
     </div>
   </div>
 
-  <!-- ====== VISIONNEUSE DE CARTE ====== -->
-  <div id="cardView" class="cardview">
-    <button type="button" class="cv-close" id="cvClose" aria-label="Fermer">
-      <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
-    </button>
-    <div class="cv-stage" id="cvStage"></div>
-    <div class="cv-hint">Touchez la carte pour la retourner</div>
+  <!-- ====== VISIONNEUSE DE CARTE PLEIN ÉCRAN (VUE UNIQUE SANS SCROLL) ====== -->
+  <div id="cardView" class="cardview" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="cvTitle">
+    <div class="cv-shell">
+      <header class="cv-topbar">
+        <div class="cv-topbar-left">
+          <span class="cv-kanji-tag">図鑑</span>
+          <h2 class="cv-topbar-title" id="cvTitle">Carte</h2>
+          <span class="cv-sep" aria-hidden="true">·</span>
+          <span class="cv-pos" id="cvPos">1 / 63</span>
+        </div>
+        <button type="button" class="cv-close" id="cvClose" aria-label="Fermer la carte">
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+
+      <div class="cv-stage-area">
+        <div class="cv-stage" id="cvStage" title="Touchez la carte pour la retourner"></div>
+
+        <div class="cv-below" id="cvBelow">
+          <div class="cv-below-recto" id="cvRectoInfo">
+            <div class="cv-below-meta" id="cvMeta"></div>
+            <p class="cv-below-desc" id="cvDescTxt"></p>
+            <div class="cv-below-fx" id="cvPowerBox"></div>
+          </div>
+          <div class="cv-below-verso hidden" id="cvVersoInfo">
+            <span class="cv-verso-hint" id="cvVersoHint">Anecdote inscrite au verso · Touchez la carte pour revenir au recto</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cv-card-actions">
+        <button type="button" class="cv-nav-btn" id="cvPrevBtn" aria-label="Carte précédente">
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="cv-nav-lbl">Préc<span class="cv-lbl-ext">édente</span></span>
+        </button>
+        <button type="button" class="cv-flip-btn" id="cvFlipBtn">
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="cvFlipLabel">Retourner</span>
+        </button>
+        <button type="button" class="cv-nav-btn" id="cvNextBtn" aria-label="Carte suivante">
+          <span class="cv-nav-lbl">Suiv<span class="cv-lbl-ext">ante</span></span>
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- ====== INDICATEUR HORS-LIGNE & MODALE iOS PWA ====== -->

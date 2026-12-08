@@ -433,6 +433,7 @@ export function buildCarte(c, opts = {}){
         <div class="c-face c-verso">
           <div class="c-v-top"><span class="c-v-sym">印符</span><span class="c-v-name">Sceau Scellé</span></div>
           <div class="c-v-sub">Carte Sacrée ・ Chapitre 2</div>
+          <p class="c-v-desc">« Un talisman scellé reliant l’encre mortelle au trône des Dieux. »</p>
           <div class="c-v-fx"><b>Épreuve :</b> Affrontez et battez Renji dans le Chapitre 2 du Mode Histoire.</div>
           <div class="c-v-label">${svgIcon('power')} <span>Mystère</span> ${svgIcon('power')}</div>
           <p class="c-v-text">Un talisman d’encre et d’or capable de porter la voix d’un mortel jusqu’au trône des Dieux. Son nom véritable reste scellé jusqu’à votre victoire face au Gardien des Chiffres.</p>
@@ -452,9 +453,10 @@ export function buildCarte(c, opts = {}){
   const versoFx = c.effet
     ? `<div class="c-v-fx"><b>Pouvoir :</b> ${c.effet.txt}</div>`
     : `<div class="c-v-fx muted">Carte classique — ${svgIcon('atk')} ${c.atk} / ${svgIcon('def')} ${c.def}</div>`;
+  const symClass = c.symbole.length >= 3 ? ' multi multi3' : (c.symbole.length === 2 ? ' multi' : '');
   const artInner = c.artImg
-    ? `<img class="c-art-img" src="${c.artImg}" alt="${c.nom}"><span class="c-tag">${c.symbole} · Sceau Sacré</span>`
-    : `<span class="c-sym${c.symbole.length>=2?' multi':''}">${c.symbole}</span><span class="c-tag">${FAMILLES[c.famille]}</span>${monFx}`;
+    ? `<img class="c-art-img" src="${c.artImg}" alt="${c.nom}" referrerpolicy="no-referrer"><span class="c-tag">${c.symbole} · Sceau Sacré</span>`
+    : `<span class="c-sym${symClass}">${c.symbole}</span><span class="c-tag">${FAMILLES[c.famille]}</span>${monFx}`;
 
   shell.innerHTML = `
     <div class="carte fam-${c.famille} cat-${c.categorie}">
@@ -473,6 +475,7 @@ export function buildCarte(c, opts = {}){
       <div class="c-face c-verso">
         <div class="c-v-top"><span class="c-v-sym">${c.symbole}</span><span class="c-v-name">${c.nom}</span></div>
         <div class="c-v-sub">${FAMILLES[c.famille]} ・ ${AFFINITES[c.affinite].nom} ・ ${RARETES[rare].nom}</div>
+        <p class="c-v-desc">« ${c.description} »</p>
         ${versoFx}
         <div class="c-v-label">${svgIcon('power')} <span>Anecdote</span> ${svgIcon('power')}</div>
         <p class="c-v-text">${c.anecdote}</p>
@@ -482,17 +485,28 @@ export function buildCarte(c, opts = {}){
   return shell;
 }
 
-/* ---------- écran Collection ---------- */
-let carteVue = null;   // élément .carte actuellement dans la visionneuse
+/* ---------- écran Collection & Visionneuse Plein Écran ---------- */
+let carteVue = null;
+let activeFamFilter = 'all';
+let visibleCards = [...CARTES];
+let viewerIdx = 0;
+let viewerFlipped = false;
+
+function getFilteredCards(){
+  return activeFamFilter === 'all'
+    ? CARTES
+    : CARTES.filter(c => c.famille === activeFamFilter);
+}
 
 export function renderCollectionGrid(){
   const grid = $('#colGrid');
   if(!grid) return;
   grid.innerHTML = '';
   const imbuOpen = isImbuUnlocked();
+  visibleCards = getFilteredCards();
   let revealed = 0;
 
-  CARTES.forEach((c, i) => {
+  visibleCards.forEach((c, i) => {
     const sealed = Boolean(c.lockedUntilCh2 && !imbuOpen);
     if(!sealed) revealed++;
     const cell = document.createElement('div');
@@ -505,24 +519,184 @@ export function renderCollectionGrid(){
 
   const countEl = $('#colCount');
   if(countEl){
-    countEl.textContent = imbuOpen
-      ? `${CARTES.length} cartes`
-      : `${revealed} / ${CARTES.length} révélées`;
+    if(activeFamFilter === 'all'){
+      countEl.textContent = imbuOpen
+        ? `${CARTES.length} cartes`
+        : `${revealed} / ${CARTES.length} révélées`;
+    } else {
+      const suffix = !imbuOpen && activeFamFilter === 'kanji' ? ` (${revealed} révélées)` : '';
+      countEl.textContent = `${visibleCards.length} · ${FAMILLES[activeFamFilter]}${suffix}`;
+    }
   }
+
+  document.querySelectorAll('.col-filter-btn').forEach(btn => {
+    const isAct = btn.dataset.fam === activeFamFilter;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+  });
+}
+
+function syncViewerSide(){
+  if(carteVue) carteVue.classList.toggle('flipped', viewerFlipped);
+
+  const rectoInfo = $('#cvRectoInfo');
+  const versoInfo = $('#cvVersoInfo');
+  const flipLbl = $('#cvFlipLabel');
+
+  if(rectoInfo) rectoInfo.classList.toggle('hidden', viewerFlipped);
+  if(versoInfo) versoInfo.classList.toggle('hidden', !viewerFlipped);
+  if(flipLbl){
+    flipLbl.textContent = viewerFlipped ? 'Voir le Recto' : 'Voir l’Anecdote';
+  }
+}
+
+function setViewerFlipped(flipped){
+  viewerFlipped = Boolean(flipped);
+  syncViewerSide();
+  whoosh(.04);
+  tap();
+}
+
+function populateViewerInfo(c, sealed){
+  const posEl = $('#cvPos');
+  if(posEl) posEl.textContent = `${viewerIdx + 1} / ${visibleCards.length}`;
+
+  const titleEl = $('#cvTitle');
+  const metaEl = $('#cvMeta');
+  const descEl = $('#cvDescTxt');
+  const powerBox = $('#cvPowerBox');
+  const versoHint = $('#cvVersoHint');
+
+  if(sealed){
+    if(titleEl) titleEl.textContent = 'Sceau Scellé';
+    if(metaEl){
+      metaEl.innerHTML = `<span>Kanji</span><span class="cv-meta-sep">·</span><span>Carte Sacrée</span><span class="cv-meta-sep">·</span><span>Chapitre 2 requis</span>`;
+    }
+    if(descEl) descEl.textContent = 'Battez Renji au Chapitre 2 du Mode Histoire pour révéler cette carte.';
+    if(powerBox){
+      powerBox.innerHTML = `<b>Pouvoir :</b> Scellé jusqu’à la victoire contre le Gardien des Chiffres.`;
+    }
+    if(versoHint) versoHint.textContent = 'Chapitre 2 requis · Touchez la carte pour revenir au recto';
+    return;
+  }
+
+  const rare = c.rarete || 'commune';
+  const aff = AFFINITES[c.affinite];
+  const batAff = AFFINITES[aff.bat];
+
+  if(titleEl) titleEl.textContent = c.nom;
+  if(metaEl){
+    metaEl.innerHTML = `
+      <span>${FAMILLES[c.famille]}</span>
+      <span class="cv-meta-sep">·</span>
+      <span>${CATS[c.categorie].nom}</span>
+      <span class="cv-meta-sep">·</span>
+      <span>${RARETES[rare].nom}</span>
+      <span class="cv-meta-sep">·</span>
+      <span>${aff.nom}</span>
+    `;
+  }
+  if(descEl) descEl.textContent = c.description;
+
+  if(powerBox){
+    if(c.effet){
+      powerBox.innerHTML = `<b>Effet :</b> ${c.effet.txt}`;
+    } else {
+      powerBox.innerHTML = `<b>Combat :</b> ATK ${c.atk} / DEF ${c.def} · ${aff.nom} bat ${batAff.nom} (×1.5)`;
+    }
+  }
+  if(versoHint){
+    versoHint.textContent = `${FAMILLES[c.famille]} · Touchez la carte pour revenir au recto`;
+  }
+}
+
+function renderViewerCard(c, sealed){
+  const stage = $('#cvStage');
+  if(!stage) return;
+  stage.innerHTML = '';
+  const shell = buildCarte(c, { sealed });
+  stage.appendChild(shell);
+  carteVue = shell.querySelector('.carte');
+  populateViewerInfo(c, sealed);
+  syncViewerSide();
+}
+
+function stepViewer(delta){
+  if(!visibleCards.length) return;
+  viewerIdx = (viewerIdx + delta + visibleCards.length) % visibleCards.length;
+  const c = visibleCards[viewerIdx];
+  const sealed = Boolean(c.lockedUntilCh2 && !isImbuUnlocked());
+  viewerFlipped = false;
+  renderViewerCard(c, sealed);
+  whoosh(.05);
+  tap();
 }
 
 export function initCollection(){
   renderCollectionGrid();
   onProgressChange(() => renderCollectionGrid());
+
+  document.querySelectorAll('.col-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fam = btn.dataset.fam || 'all';
+      btn.scrollIntoView({ behavior:'smooth', inline:'center', block:'nearest' });
+      if(fam === activeFamFilter) return;
+      activeFamFilter = fam;
+      tap();
+      renderCollectionGrid();
+      const grid = $('#colGrid');
+      if(grid) grid.scrollTop = 0;
+    });
+  });
+
   $('#colBack').addEventListener('click', closeCollection);
   $('#cvClose').addEventListener('click', closeViewer);
-  $('#cvStage').addEventListener('click', () => {
-    if(carteVue) carteVue.classList.toggle('flipped');
+
+  const stage = $('#cvStage');
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let suppressStageClickUntil = 0;
+
+  stage.addEventListener('touchstart', e => {
+    if(e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive:true });
+
+  stage.addEventListener('touchend', e => {
+    if(!isViewerOpen() || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if(Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.35){
+      suppressStageClickUntil = Date.now() + 300;
+      stepViewer(dx < 0 ? 1 : -1);
+    }
+  }, { passive:true });
+
+  stage.addEventListener('click', () => {
+    if(Date.now() < suppressStageClickUntil) return;
+    setViewerFlipped(!viewerFlipped);
+  });
+
+  $('#cvFlipBtn')?.addEventListener('click', () => setViewerFlipped(!viewerFlipped));
+  $('#cvPrevBtn')?.addEventListener('click', () => stepViewer(-1));
+  $('#cvNextBtn')?.addEventListener('click', () => stepViewer(1));
+
+  addEventListener('keydown', e => {
+    if(!isViewerOpen()) return;
+    if(e.key === 'ArrowLeft'){ e.preventDefault(); stepViewer(-1); }
+    else if(e.key === 'ArrowRight'){ e.preventDefault(); stepViewer(1); }
+    else if((e.key === ' ' || e.key === 'Enter') && !e.target.closest('button')){
+      e.preventDefault();
+      setViewerFlipped(!viewerFlipped);
+    }
   });
 }
 
 export function openCollection(){
   renderCollectionGrid();
+  const grid = $('#colGrid');
+  if(grid) grid.scrollTop = 0;
   const s = $('#scr5');
   s.classList.remove('gone'); s.classList.add('live');
   whoosh(.08); tap();
@@ -538,18 +712,21 @@ export function isCollectionOpen(){ return !$('#scr5').classList.contains('gone'
 
 /* ---------- visionneuse plein écran ---------- */
 function openViewer(id, sealed = false){
-  const c = getCardById(id);
+  const idx = visibleCards.findIndex(item => item.id === id);
+  const c = idx >= 0 ? visibleCards[idx] : getCardById(id);
   if(!c) return;
-  const stage = $('#cvStage');
-  stage.innerHTML = '';
-  const shell = buildCarte(c, { sealed });
-  stage.appendChild(shell);
-  carteVue = shell.querySelector('.carte');
-  $('#cardView').classList.add('open');
+  viewerIdx = idx >= 0 ? idx : 0;
+  viewerFlipped = false;
+  renderViewerCard(c, sealed);
+  const cv = $('#cardView');
+  cv.classList.add('open');
+  cv.setAttribute('aria-hidden', 'false');
   tap();
 }
 export function closeViewer(){
-  $('#cardView').classList.remove('open');
+  const cv = $('#cardView');
+  cv.classList.remove('open');
+  cv.setAttribute('aria-hidden', 'true');
   tap();
 }
 export function isViewerOpen(){ return $('#cardView').classList.contains('open'); }
