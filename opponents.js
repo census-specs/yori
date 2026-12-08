@@ -1,5 +1,5 @@
 /* ============================================================
-   opponents.js — Deck de départ (20 cartes) & 10 Adversaires
+   opponents.js — Deck de départ (20 cartes) & 12 Adversaires
    Pierre Valdeze × Google AI Studio
    ============================================================ */
 
@@ -17,7 +17,7 @@ export const STARTER_DECK_IDS = [
   'rLXX', 'lW'
 ];
 
-/* Table des 10 adversaires avec spécialité, style IA et deck de 20 cartes */
+/* Table des 12 adversaires avec Kanji calligraphique, spécialité, style IA et deck de 20 cartes */
 export const OPPONENTS = [
   {
     id: 'renji',
@@ -28,8 +28,7 @@ export const OPPONENTS = [
     difficulte: 'Initié',
     aiStyle: 'balanced',
     isBoss: false,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_renji_human_1796640307788.jpg',
+    portraitType: 'kanji',
     accent: '#f59e0b',
     quote: 'Chaque nombre a sa place sur le boulier.',
     deck: [
@@ -46,8 +45,7 @@ export const OPPONENTS = [
     difficulte: 'Initié',
     aiStyle: 'speed',
     isBoss: false,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_sora_human_1796640308878.jpg',
+    portraitType: 'kanji',
     accent: '#38bdf8',
     quote: 'Trop rapide pour que ton pinceau me suive !',
     deck: [
@@ -64,8 +62,7 @@ export const OPPONENTS = [
     difficulte: 'Normal',
     aiStyle: 'defense',
     isBoss: false,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_sextus_human_1796640308802.jpg',
+    portraitType: 'kanji',
     accent: '#ef4444',
     quote: 'La tortue romaine ne plie jamais sous l’assaut.',
     deck: [
@@ -82,8 +79,7 @@ export const OPPONENTS = [
     difficulte: 'Normal',
     aiStyle: 'balanced',
     isBoss: false,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_aoi_human_1796640310095.jpg',
+    portraitType: 'kanji',
     accent: '#a78bfa',
     quote: 'Les mots bien choisis brisent les plus lourdes épées.',
     deck: [
@@ -100,8 +96,7 @@ export const OPPONENTS = [
     difficulte: 'Normal',
     aiStyle: 'force',
     isBoss: false,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_tetsuo_human_1796640309631.jpg',
+    portraitType: 'kanji',
     accent: '#f97316',
     quote: 'À quoi bon calculer quand on peut frapper plus fort ?',
     deck: [
@@ -118,8 +113,7 @@ export const OPPONENTS = [
     difficulte: 'Avancé',
     aiStyle: 'strategy',
     isBoss: false,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_euclide_human_1796640309865.jpg',
+    portraitType: 'kanji',
     accent: '#34d399',
     quote: 'Tout duel se démontre comme un théorème.',
     deck: [
@@ -136,13 +130,31 @@ export const OPPONENTS = [
     difficulte: 'Avancé',
     aiStyle: 'strategy',
     isBoss: false,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_kage_1796637812688.jpg',
+    portraitType: 'kanji',
     accent: '#818cf8',
     quote: 'Tu frappes déjà dans le piège que j’ai tracé.',
     deck: [
       'rIV','lE','gMU','nE','k-mizu','k-mizu','k-yama','rXX','n0','n0',
       'lQ','lJ','k-koori','k-kage','k-kage','k-kageiki','k-kokoro','n42','k-en','k-mizu'
+    ]
+  },
+  {
+    id: 'haku',
+    nom: 'Haku',
+    kanji: '氷',
+    titre: 'Sage du Givre',
+    specialite: 'Contrôle · Gel & Scellement',
+    difficulte: 'Avancé',
+    aiStyle: 'frost',
+    isBoss: false,
+    portraitType: 'kanji',
+    accent: '#7dd3fc',
+    traitId: 'givre_initial',
+    traitLabel: 'Présence Glacée : débute le duel avec 4 Encres et confère +200 DEF à ses monstres tant qu’aucun Sceau d’Arène n’est actif.',
+    quote: 'Sous la glace immobile, même la flamme la plus vive s’endort.',
+    deck: [
+      'k-mizu','k-mizu','k-koori','k-koori','lJ','lJ','gGAM','gGAM','rXX','rXX',
+      'rIV','rIV','k-yama','k-yama','n0','n0','nE','gMU','k-en','k-kage'
     ]
   },
   {
@@ -154,14 +166,32 @@ export const OPPONENTS = [
     difficulte: 'Difficile',
     aiStyle: 'force',
     isBoss: true,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_kenji_1796637813355.jpg',
+    portraitType: 'kanji',
     accent: '#ef4444',
     quote: 'Chaque trait d’encre porte le poids des éléments.',
     deck: [
       'k-hi','k-hi','k-tsuki','k-tsuki','k-mizu','k-yama','k-kokoro','k-kage',
       'k-kaze','k-kaze','k-koori','k-koori','k-eniki','k-en','k-honoo','k-honoo',
       'k-ryu','n108','rVII','k-hi'
+    ]
+  },
+  {
+    id: 'akane',
+    nom: 'Dame Akane',
+    kanji: '紅',
+    titre: 'Alchimiste Pourpre',
+    specialite: 'Magies & Alchimie Pourpre',
+    difficulte: 'Difficile',
+    aiStyle: 'alchemy',
+    isBoss: true,
+    portraitType: 'kanji',
+    accent: '#f43f5e',
+    traitId: 'alchimie_pourpre',
+    traitLabel: 'Alchimie Pourpre : chaque Magie ou Événement qu’elle résout inflige 250 dégâts directs à votre Scribe.',
+    quote: 'Chaque sortilège distille quelques gouttes de ta vitalité.',
+    deck: [
+      'k-hi','k-hi','gPSI','gPSI','gTH','gLAM','gPI','gDEL','rVII','rVII',
+      'lY','lV','n7','n42','k-honoo','k-eniki','n108','gOM','k-kokoro','lW'
     ]
   },
   {
@@ -173,8 +203,7 @@ export const OPPONENTS = [
     difficulte: 'Difficile',
     aiStyle: 'strategy',
     isBoss: true,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_hypatie_1796637813796.jpg',
+    portraitType: 'kanji',
     accent: '#22d3ee',
     quote: 'L’infini ne se combat pas, il se contemple.',
     deck: [
@@ -191,8 +220,7 @@ export const OPPONENTS = [
     difficulte: 'Grand Maître',
     aiStyle: 'master',
     isBoss: true,
-    portraitType: 'image',
-    portrait: '/src/assets/images/portrait_yori_1796637812433.jpg',
+    portraitType: 'kanji',
     accent: '#fbbf24',
     quote: 'Montre-moi la valeur de ton encre autour du feu.',
     deck: [

@@ -3,7 +3,13 @@
    ============================================================ */
 
 const STORAGE_KEY = 'yori_story_progress_v1';
+const DECK_STORAGE_KEY = 'yori_custom_deck_v1';
 const listeners = new Set();
+
+export const DECK_MIN_CARDS = 15;
+export const DECK_MAX_CARDS = 20;
+export const DECK_INK_LIMIT = 50;
+export const DECK_MAX_COPIES = 2;
 
 const DEFAULT_PROGRESS = {
   ch1Done: false,
@@ -11,6 +17,12 @@ const DEFAULT_PROGRESS = {
   imbuUnlocked: false,
   ch3Done: false
 };
+
+function notifyListeners(prog = getStoryProgress()){
+  listeners.forEach(fn => {
+    try { fn(prog); } catch {}
+  });
+}
 
 export function getStoryProgress(){
   try {
@@ -34,9 +46,7 @@ function saveStoryProgress(next){
   } catch {
     // Stockage local indisponible
   }
-  listeners.forEach(fn => {
-    try { fn(next); } catch {}
-  });
+  notifyListeners(next);
   return next;
 }
 
@@ -70,6 +80,39 @@ export function markChapter3Done(){
 
 export function isImbuUnlocked(){
   return getStoryProgress().imbuUnlocked;
+}
+
+export function getCustomDeckIds(){
+  try {
+    const raw = localStorage.getItem(DECK_STORAGE_KEY);
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    if(!Array.isArray(parsed)) return null;
+    return parsed.filter(id => typeof id === 'string');
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomDeckIds(ids){
+  if(!Array.isArray(ids)) return null;
+  const clean = ids.filter(id => typeof id === 'string');
+  try {
+    localStorage.setItem(DECK_STORAGE_KEY, JSON.stringify(clean));
+  } catch {
+    // Stockage local indisponible
+  }
+  notifyListeners();
+  return clean;
+}
+
+export function resetCustomDeckIds(){
+  try {
+    localStorage.removeItem(DECK_STORAGE_KEY);
+  } catch {
+    // Stockage local indisponible
+  }
+  notifyListeners();
 }
 
 export function onProgressChange(fn){

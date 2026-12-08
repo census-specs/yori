@@ -1,20 +1,71 @@
 /* ============================================================
-   duel.js — Moteur de Duel YORI (10 adversaires, portraits combat,
-   Shifumi rythmé, arène pleine largeur, règle 1er tour, prévisu combat)
+   duel.js — Moteur de Duel YORI (12 adversaires, emblèmes kanji,
+   budget d'encre, Shifumi rythmé, arène pleine largeur, FX)
    Pierre Valdeze × Google AI Studio
    ============================================================ */
 import { tap, whoosh, bell, cardSummon, cardDestroy, hitImpact, fanfare, shifumiBeat, playMusicScene, ascensionBoom, statusApply } from './audio.js';
 import {
-  AFFINITES, FAMILLES, RARETES, CATS, PV_JOUEUR, ANCRE_MAX,
+  CARTES, AFFINITES, FAMILLES, RARETES, CATS, PV_JOUEUR, ANCRE_MAX,
   MULT_FORT, MULT_FAIBLE, getCardById, buildCarte
 } from './cards.js';
 import { svgIcon, SVG_PORTRAITS } from './icons.js';
 import { STARTER_DECK_IDS, OPPONENTS, getOpponentById } from './opponents.js';
 import { spawnArenaImpact, spawnShockwave, spawnSlashTrail, syncArenaFxSize } from './particles.js';
-import { isImbuUnlocked } from './progression.js';
+import {
+  DECK_MIN_CARDS, DECK_MAX_CARDS, DECK_INK_LIMIT, DECK_MAX_COPIES,
+  getCustomDeckIds, saveCustomDeckIds, isImbuUnlocked, onProgressChange
+} from './progression.js';
+
+function getDefaultDeckIds(){
+  return isImbuUnlocked() ? ['s-imbu', ...STARTER_DECK_IDS.slice(1)] : [...STARTER_DECK_IDS];
+}
+
+function getMaxCopiesForCard(card){
+  return card?.id === 's-imbu' ? 1 : DECK_MAX_COPIES;
+}
+
+function calcDeckInk(ids){
+  return ids.reduce((sum, id) => {
+    const c = getCardById(id);
+    return sum + (c ? c.cout : 0);
+  }, 0);
+}
+
+function validateDeckIds(ids){
+  if(!Array.isArray(ids)) return null;
+  if(ids.length < DECK_MIN_CARDS || ids.length > DECK_MAX_CARDS) return null;
+  const counts = {};
+  let ink = 0;
+  const imbuOpen = isImbuUnlocked();
+  for(const id of ids){
+    const card = getCardById(id);
+    if(!card) return null;
+    if(card.lockedUntilCh2 && !imbuOpen) return null;
+    counts[id] = (counts[id] || 0) + 1;
+    if(counts[id] > getMaxCopiesForCard(card)) return null;
+    ink += card.cout;
+  }
+  if(ink > DECK_INK_LIMIT) return null;
+  return [...ids];
+}
 
 function getPlayerDeckIds(){
-  return isImbuUnlocked() ? ['s-imbu', ...STARTER_DECK_IDS] : STARTER_DECK_IDS;
+  const custom = getCustomDeckIds();
+  const valid = validateDeckIds(custom);
+  return valid || getDefaultDeckIds();
+}
+
+function updateDeckBadges(){
+  const ids = getPlayerDeckIds();
+  const ink = calcDeckInk(ids);
+  const badge = $('#lobbyDeckBadge');
+  if(badge){
+    badge.textContent = `Mon Deck · ${ink}/${DECK_INK_LIMIT}`;
+  }
+  const chBtn = $('#challengeDeckBtn');
+  if(chBtn){
+    chBtn.textContent = `Mon Deck (${ink}/${DECK_INK_LIMIT})`;
+  }
 }
 
 const $ = s => document.querySelector(s);
@@ -41,6 +92,8 @@ const AI_STYLE_DESC = {
   defense:  'Erige un mur défensif solide avant de punir les attaquants imprudents.',
   force:    'Mise sur la puissance brute et l’impact direct sur vos points de vie.',
   strategy: 'Exploite synergies, pièges dissimulés et contrôle du terrain.',
+  frost:    'Gèle l’élan adverse par Entraves, Sceaux et une garde renforcée.',
+  alchemy:  'Enchaîne Magies et Événements destructeurs tout en drainant vos PV.',
   master:   'Maîtrise toutes les familles et déploie des cartes légendaires redoutables.'
 };
 
@@ -329,12 +382,15 @@ async function waitPaused(ms, gen){
   return gen === duelGen;
 }
 
-/* ---------- rendu portrait adversaire (image ou SVG) ---------- */
+/* ---------- rendu portrait adversaire (emblème kanji, image ou SVG) ---------- */
 function renderOpponentPortrait(opp){
   if(opp.portraitType === 'image'){
     return `<img src="${opp.portrait}" alt="${opp.nom}" referrerpolicy="no-referrer" loading="lazy"><span class="opp-portrait-fallback hidden">${opp.kanji}</span>`;
   }
-  return SVG_PORTRAITS[opp.portrait] || `<span class="opp-portrait-fallback">${opp.kanji}</span>`;
+  if(opp.portraitType === 'kanji' || !opp.portrait){
+    return `<div class="opp-kanji-emblem"><span class="opp-kanji-ring"></span><span class="opp-kanji-glyph">${opp.kanji}</span></div>`;
+  }
+  return SVG_PORTRAITS[opp.portrait] || `<div class="opp-kanji-emblem"><span class="opp-kanji-ring"></span><span class="opp-kanji-glyph">${opp.kanji}</span></div>`;
 }
 
 function bindPortraitFallback(container){
@@ -469,6 +525,10 @@ function getEffectiveDef(sideKey, slotIdx){
   const syn = getFamilySynergies(sideKey);
   def += syn.def[inst.famille] || 0;
 
+  if(sideKey === 'enemy' && G.opponent?.traitId === 'givre_initial' && !G.fieldSeal){
+    def += 200;
+  }
+
   if(G.challenge.active && sideKey === 'enemy' && G.challenge.round > 0){
     def += G.challenge.round * 150;
   }
@@ -559,7 +619,7 @@ function renderLobby(){
   OPPONENTS.forEach(opp => {
     const frame = document.createElement('button');
     frame.type = 'button';
-    frame.className = 'opp-frame';
+    frame.className = 'opp-frame' + (opp.portraitType === 'kanji' ? ' is-kanji-portrait' : '');
     frame.style.setProperty('--opp-accent', opp.accent || '#e5b95c');
     frame.innerHTML = `
       <div class="opp-portrait-wrap">${renderOpponentPortrait(opp)}</div>
@@ -583,6 +643,7 @@ function openOpponentDetail(oppId){
   G.detailOppId = opp.id;
   const ov = $('#oppDetailOverlay');
   ov.style.setProperty('--opp-accent', opp.accent || '#e5b95c');
+  ov.querySelector('.opp-detail-visual')?.classList.toggle('is-kanji-mode', opp.portraitType === 'kanji');
 
   const portraitBox = $('#oppDetailPortrait');
   portraitBox.innerHTML = renderOpponentPortrait(opp);
@@ -593,6 +654,18 @@ function openOpponentDetail(oppId){
   $('#oppDetailName').textContent = opp.nom;
   $('#oppDetailTitle').textContent = opp.titre;
   $('#oppDetailSpec').textContent = 'Spécialité : ' + opp.specialite;
+
+  const traitEl = $('#oppDetailTrait');
+  if(traitEl){
+    if(opp.traitLabel){
+      traitEl.textContent = opp.traitLabel;
+      traitEl.classList.remove('hidden');
+    } else {
+      traitEl.textContent = '';
+      traitEl.classList.add('hidden');
+    }
+  }
+
   $('#oppDetailQuote').textContent = `« ${opp.quote} »`;
   $('#oppDetailStyle').textContent = AI_STYLE_DESC[opp.aiStyle] || '';
 
@@ -632,10 +705,7 @@ function showLobby(){
   G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
   resetHpVisuals();
   closeAllDuelModals();
-  const badge = $('#lobbyDeckBadge');
-  if(badge){
-    badge.textContent = isImbuUnlocked() ? 'Deck · 21 cartes (Imbu inclus)' : 'Deck · 20 cartes';
-  }
+  updateDeckBadges();
   $('#arenaBoard').classList.add('hidden');
   $('#duelLobby').classList.remove('hidden');
   playMusicScene('lobby');
@@ -887,6 +957,8 @@ function renderHud(){
   const av = $('#enemyAvatar');
   if(av.dataset.oppId !== G.opponent.id){
     av.dataset.oppId = G.opponent.id;
+    av.classList.toggle('is-kanji-portrait', G.opponent.portraitType === 'kanji');
+    av.style.setProperty('--opp-accent', G.opponent.accent || '#e5b95c');
     av.innerHTML = renderOpponentPortrait(G.opponent);
     bindPortraitFallback(av);
   }
@@ -1005,9 +1077,9 @@ function pickRandomFromIds(ids){
 
 function rollScribeChallengeRoster(){
   const tier1 = pickRandomFromIds(['renji', 'sora', 'sextus', 'aoi', 'tetsuo']);
-  const tier2Pool = ['sextus', 'aoi', 'tetsuo', 'euclide', 'kage'].filter(id => id !== tier1.id);
+  const tier2Pool = ['sextus', 'aoi', 'tetsuo', 'euclide', 'kage', 'haku'].filter(id => id !== tier1.id);
   const tier2 = pickRandomFromIds(tier2Pool);
-  const tier3 = pickRandomFromIds(['kenji', 'hypatie', 'yori']);
+  const tier3 = pickRandomFromIds(['kenji', 'hypatie', 'akane', 'yori']);
   return [tier1, tier2, tier3];
 }
 
@@ -1020,9 +1092,10 @@ function renderChallengeRoster(){
     const step = document.createElement('div');
     step.className = 'challenge-step';
     step.style.setProperty('--opp-accent', opp.accent || '#e5b95c');
+    const portCls = 'challenge-portrait' + (opp.portraitType === 'kanji' ? ' is-kanji-portrait' : '');
     step.innerHTML = `
       <span class="challenge-round-tag">Duel ${idx + 1}/3</span>
-      <div class="challenge-portrait">${renderOpponentPortrait(opp)}</div>
+      <div class="${portCls}">${renderOpponentPortrait(opp)}</div>
       <div class="challenge-opp-name">${opp.nom}</div>
       <div class="challenge-opp-diff">${opp.difficulte}</div>
       <div class="challenge-opp-mod">${mods[idx]}</div>
@@ -1036,6 +1109,7 @@ function renderChallengeRoster(){
 function startMatchWithOpponent(oppId, opts = {}){
   closeOpponentDetail();
   closeOverlay('#scribeChallengeOverlay');
+  closeOverlay('#deckBuilderOverlay');
   if(!opts.keepChallenge){
     G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
   }
@@ -1056,6 +1130,9 @@ function startMatchWithOpponent(oppId, opts = {}){
   G.player = makeSideState('Vous (Scribe)', getPlayerDeckIds());
   G.player.hp = startHp;
   G.enemy = makeSideState(G.opponent.nom, G.opponent.deck);
+  if(G.opponent.traitId === 'givre_initial'){
+    G.enemy.ink = Math.min(ANCRE_MAX, G.enemy.ink + 1);
+  }
   if(G.challenge.active && G.challenge.round > 0){
     G.enemy.ink = Math.min(ANCRE_MAX, INK_START + G.challenge.round);
   }
@@ -1894,6 +1971,19 @@ async function activateSetBackCard(sideKey, slotIdx){
   await executeSpellEffect(sideKey, inst);
 }
 
+function triggerOpponentSpellTrait(casterSideKey, inst){
+  if(casterSideKey !== 'enemy' || G.opponent?.traitId !== 'alchimie_pourpre') return;
+  if(!inst || (inst.categorie !== 'magie' && inst.categorie !== 'evenement')) return;
+  if(G.phase === 'GAME_OVER' || !G.player || G.player.hp <= 0) return;
+
+  G.player.hp = Math.max(0, G.player.hp - 250);
+  const targetEl = getAvatarTargetEl('player');
+  spawnShockwave(targetEl, '#f43f5e', 68);
+  spawnArenaImpact(targetEl, '#f43f5e', 20);
+  spawnFloatingPopup(targetEl, '-250 PV · Alchimie', 'dmg-popup crit');
+  hitImpact(false);
+}
+
 async function executeSpellEffect(sideKey, inst){
   const side = G[sideKey];
   const oppKey = sideKey === 'player' ? 'enemy' : 'player';
@@ -2035,6 +2125,7 @@ async function executeSpellEffect(sideKey, inst){
     setBanner(`${inst.nom} résonne ! +${gained} PV, ${boosted ? '+400 ATK/DEF aux alliés' : 'bénédiction divine'}${drawnCard ? ' et +1 carte piochée' : ''}.`);
   }
 
+  triggerOpponentSpellTrait(sideKey, inst);
   renderAll();
   checkGameOver();
 }
@@ -2161,6 +2252,7 @@ async function applyTargetedSpellEffect(mode, targetSideKey, idx){
     setBanner(`${target.nom} reçoit Régénération (+250 PV par tour) !`);
   }
 
+  triggerOpponentSpellTrait(mode.sideKey, inst);
   renderAll();
   checkGameOver();
   if(G.tutorial.active && mode.sideKey === 'player' && G.phase !== 'GAME_OVER'){
@@ -2725,7 +2817,8 @@ function pickBestAiMainAction(){
   const emptyBack = G.enemy.back.findIndex(c => c === null);
   const playerMaxAtk = Math.max(0, ...G.player.front.map((m, i) => m ? getEffectiveAtk('player', i) : 0));
 
-  if(G.enemy.hp <= Math.round(PV_JOUEUR * 0.72)){
+  const healThresh = style === 'alchemy' ? 0.94 : 0.72;
+  if(G.enemy.hp <= Math.round(PV_JOUEUR * healThresh)){
     const hi = G.enemy.hand.findIndex(c => c.effet?.type === 'soin_pv' && getEffectiveCost('enemy', c) <= G.enemy.ink);
     if(hi !== -1) return { kind:'spell', handIdx:hi };
   }
@@ -2757,6 +2850,11 @@ function pickBestAiMainAction(){
       }
     });
     if(bestPSlot !== -1) return { kind:'spell', handIdx:psiIdx, targetSide:'player', targetSlot:bestPSlot };
+  }
+
+  if(style === 'alchemy'){
+    const espIdx = G.enemy.hand.findIndex(c => c.effet?.type === 'espionnage' && getEffectiveCost('enemy', c) <= G.enemy.ink);
+    if(espIdx !== -1) return { kind:'spell', handIdx:espIdx };
   }
 
   if(emptyBack !== -1){
@@ -2797,22 +2895,27 @@ function pickBestAiMainAction(){
     });
     if(bestIdx !== -1){
       const card = G.enemy.hand[bestIdx];
-      const useDef = (style === 'defense' && card.def > card.atk) ||
+      const useDef = ((style === 'defense' || style === 'frost') && card.def > card.atk) ||
         (card.def >= card.atk + 300 && playerMaxAtk > card.atk);
       return { kind:'summon', handIdx:bestIdx, slotIdx:emptyFront, posture: useDef ? 'def' : 'atk' };
     }
   }
 
   const buffIdx = G.enemy.hand.findIndex(c =>
-    (c.effet?.type === 'buff_pi' || c.effet?.type === 'boost_force' || c.effet?.type === 'double_frappe') &&
+    (c.effet?.type === 'buff_pi' || c.effet?.type === 'boost_force' || c.effet?.type === 'double_frappe' || c.effet?.type === 'bouclier_tour') &&
     getEffectiveCost('enemy', c) <= G.enemy.ink
   );
   if(buffIdx !== -1){
     const card = G.enemy.hand[buffIdx];
     const req = card.effet.type === 'boost_force' ? 'force' : (card.effet.type === 'double_frappe' ? 'vitesse' : null);
-    const allySlot = G.enemy.front.findIndex(m => m && (!req || m.affinite === req));
+    const allySlot = G.enemy.front.findIndex(m =>
+      m && (!req || m.affinite === req) && (card.effet.type !== 'bouclier_tour' || !m.shielded)
+    );
     if(allySlot !== -1) return { kind:'spell', handIdx:buffIdx, targetSide:'enemy', targetSlot:allySlot };
   }
+
+  const extraEspIdx = G.enemy.hand.findIndex(c => c.effet?.type === 'espionnage' && getEffectiveCost('enemy', c) <= G.enemy.ink);
+  if(extraEspIdx !== -1) return { kind:'spell', handIdx:extraEspIdx };
 
   return null;
 }
@@ -3112,15 +3215,238 @@ function closeOverlay(sel){
 }
 
 function closeAllDuelModals(){
-  ['#oppDetailOverlay', '#scribeChallengeOverlay', '#shifumiOverlay', '#drawChoiceOverlay', '#cardActionOverlay',
-   '#effectChoiceOverlay', '#graveyardOverlay', '#duelPauseOverlay', '#duelResultOverlay']
+  ['#oppDetailOverlay', '#scribeChallengeOverlay', '#deckBuilderOverlay', '#shifumiOverlay',
+   '#drawChoiceOverlay', '#cardActionOverlay', '#effectChoiceOverlay', '#graveyardOverlay',
+   '#duelPauseOverlay', '#duelResultOverlay']
     .forEach(closeOverlay);
   closeInspector();
+}
+
+/* ---------- Compositeur de Deck (Budget d'Encre limité) ---------- */
+const dbState = {
+  draftIds: [],
+  filter: 'all',
+  toastTimer: null,
+  itemRefs: new Map()
+};
+
+function showDbToast(msg, isWarn = false){
+  const el = $('#dbToast');
+  if(!el) return;
+  el.textContent = msg;
+  el.classList.toggle('warn', isWarn);
+  if(dbState.toastTimer) clearTimeout(dbState.toastTimer);
+  if(msg){
+    dbState.toastTimer = setTimeout(() => {
+      el.textContent = '';
+      el.classList.remove('warn');
+    }, 2400);
+  }
+}
+
+function getDraftCounts(){
+  const counts = {};
+  dbState.draftIds.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
+  return counts;
+}
+
+function addCardToDraft(cardId){
+  const card = getCardById(cardId);
+  if(!card) return;
+  if(card.lockedUntilCh2 && !isImbuUnlocked()){
+    showDbToast('Terminez le Chapitre 2 pour débloquer cette carte.', true);
+    return;
+  }
+  if(dbState.draftIds.length >= DECK_MAX_CARDS){
+    showDbToast(`Deck complet (${DECK_MAX_CARDS} cartes max). Retirez une carte.`, true);
+    return;
+  }
+  const counts = getDraftCounts();
+  const maxC = getMaxCopiesForCard(card);
+  if((counts[cardId] || 0) >= maxC){
+    showDbToast(`Maximum ${maxC} exemplaire(s) de ${card.nom}.`, true);
+    return;
+  }
+  const ink = calcDeckInk(dbState.draftIds);
+  if(ink + card.cout > DECK_INK_LIMIT){
+    showDbToast(`Encre insuffisante (${card.cout} requis, ${DECK_INK_LIMIT - ink} disponible).`, true);
+    return;
+  }
+  dbState.draftIds.push(cardId);
+  tap();
+  syncDeckBuilderState();
+}
+
+function removeCardFromDraft(cardId){
+  const idx = dbState.draftIds.lastIndexOf(cardId);
+  if(idx === -1) return;
+  dbState.draftIds.splice(idx, 1);
+  tap();
+  syncDeckBuilderState();
+}
+
+function renderDeckBuilderStrip(counts){
+  const strip = $('#dbDeckStrip');
+  if(!strip) return;
+  strip.innerHTML = '';
+  const entries = Object.entries(counts);
+  if(!entries.length){
+    const empty = document.createElement('span');
+    empty.className = 'db-deck-empty';
+    empty.textContent = 'Aucune carte sélectionnée — touchez + ci-dessous.';
+    strip.appendChild(empty);
+    return;
+  }
+  entries
+    .sort((a, b) => {
+      const ca = getCardById(a[0]);
+      const cb = getCardById(b[0]);
+      return ((ca?.cout || 0) - (cb?.cout || 0)) || a[0].localeCompare(b[0]);
+    })
+    .forEach(([id, qty]) => {
+      const c = getCardById(id);
+      if(!c) return;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'db-deck-chip';
+      chip.title = `Retirer ${c.nom}`;
+      chip.innerHTML = `
+        <span class="db-chip-cost">${c.cout}</span>
+        <span>${c.symbole} ${c.nom}</span>
+        ${qty > 1 ? `<span class="db-chip-qty">×${qty}</span>` : ''}
+        <span class="db-chip-rm">×</span>
+      `;
+      chip.addEventListener('click', () => removeCardFromDraft(id));
+      strip.appendChild(chip);
+    });
+}
+
+function syncDeckBuilderState(){
+  const counts = getDraftCounts();
+  const ink = calcDeckInk(dbState.draftIds);
+  const total = dbState.draftIds.length;
+  const pct = Math.min(100, Math.round((ink / DECK_INK_LIMIT) * 100));
+  const remaining = DECK_INK_LIMIT - ink;
+  const deckFull = total >= DECK_MAX_CARDS;
+  const deckValid = total >= DECK_MIN_CARDS && total <= DECK_MAX_CARDS && ink <= DECK_INK_LIMIT;
+
+  const inkVal = $('#dbInkCount');
+  if(inkVal){
+    inkVal.textContent = `${ink} / ${DECK_INK_LIMIT}`;
+    inkVal.classList.toggle('full', ink >= DECK_INK_LIMIT - 3 && ink <= DECK_INK_LIMIT);
+    inkVal.classList.toggle('over', ink > DECK_INK_LIMIT);
+  }
+  const fill = $('#dbInkFill');
+  if(fill){
+    fill.style.width = `${pct}%`;
+    fill.classList.toggle('near', ink >= DECK_INK_LIMIT - 5);
+  }
+  const leftEl = $('#dbInkLeft');
+  if(leftEl){
+    leftEl.textContent = `${remaining} Encre${remaining > 1 ? 's' : ''} disponible${remaining > 1 ? 's' : ''}`;
+  }
+  const cardCountEl = $('#dbCardCount');
+  if(cardCountEl){
+    cardCountEl.textContent = `${total} / ${DECK_MAX_CARDS} cartes`;
+    cardCountEl.parentElement?.classList.toggle('invalid', total < DECK_MIN_CARDS || total > DECK_MAX_CARDS);
+  }
+  const saveBtn = $('#dbSaveBtn');
+  if(saveBtn){
+    saveBtn.disabled = !deckValid;
+  }
+
+  renderDeckBuilderStrip(counts);
+
+  dbState.itemRefs.forEach((refs, id) => {
+    const qty = counts[id] || 0;
+    const maxC = getMaxCopiesForCard(refs.card);
+    const canAdd = !deckFull && qty < maxC && (ink + refs.card.cout <= DECK_INK_LIMIT);
+    refs.item.classList.toggle('in-deck', qty > 0);
+    refs.item.classList.toggle('no-ink', !canAdd && qty === 0);
+    refs.qtyEl.textContent = `${qty}/${maxC}`;
+    refs.minusBtn.disabled = qty <= 0;
+    refs.plusBtn.disabled = !canAdd;
+  });
+}
+
+function renderDeckBuilderCatalog(){
+  const grid = $('#dbCatalogGrid');
+  if(!grid) return;
+  grid.innerHTML = '';
+  dbState.itemRefs.clear();
+  const imbuOpen = isImbuUnlocked();
+  const list = CARTES
+    .filter(c => (!c.lockedUntilCh2 || imbuOpen))
+    .filter(c => dbState.filter === 'all' || c.famille === dbState.filter)
+    .slice()
+    .sort((a, b) => (a.cout - b.cout) || a.nom.localeCompare(b.nom));
+
+  list.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'db-card-item';
+
+    const shell = buildCarte(c);
+    shell.addEventListener('click', () => {
+      shell.querySelector('.carte')?.classList.toggle('flipped');
+      tap();
+    });
+
+    const ctrl = document.createElement('div');
+    ctrl.className = 'db-card-ctrl';
+
+    const minusBtn = document.createElement('button');
+    minusBtn.type = 'button';
+    minusBtn.className = 'db-qty-btn';
+    minusBtn.setAttribute('aria-label', `Retirer ${c.nom}`);
+    minusBtn.textContent = '−';
+    minusBtn.addEventListener('click', () => removeCardFromDraft(c.id));
+
+    const qtyEl = document.createElement('span');
+    qtyEl.className = 'db-qty-count';
+
+    const plusBtn = document.createElement('button');
+    plusBtn.type = 'button';
+    plusBtn.className = 'db-qty-btn add';
+    plusBtn.setAttribute('aria-label', `Ajouter ${c.nom}`);
+    plusBtn.textContent = '+';
+    plusBtn.addEventListener('click', () => addCardToDraft(c.id));
+
+    ctrl.append(minusBtn, qtyEl, plusBtn);
+    item.append(shell, ctrl);
+    grid.appendChild(item);
+
+    dbState.itemRefs.set(c.id, { card: c, item, minusBtn, plusBtn, qtyEl });
+  });
+
+  syncDeckBuilderState();
+}
+
+function openDeckBuilder(){
+  dbState.draftIds = [...getPlayerDeckIds()];
+  dbState.filter = 'all';
+  document.querySelectorAll('#dbFilters .col-filter-btn').forEach(btn => {
+    const active = btn.dataset.fam === 'all';
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  showDbToast('');
+  renderDeckBuilderCatalog();
+  const grid = $('#dbCatalogGrid');
+  if(grid) grid.scrollTop = 0;
+  openOverlay('#deckBuilderOverlay');
+  tap();
+}
+
+function closeDeckBuilder(){
+  closeOverlay('#deckBuilderOverlay');
+  tap();
 }
 
 /* ---------- Mise en route ---------- */
 export function initDuel(){
   renderLobby();
+  updateDeckBadges();
+  onProgressChange(updateDeckBadges);
 
   // Injection des icônes SVG sur les boutons Shifumi
   document.querySelectorAll('.shi-btn-ic').forEach(el => {
@@ -3129,6 +3455,45 @@ export function initDuel(){
   });
 
   $('#lobbyBack').addEventListener('click', closeDuel);
+  $('#openDeckBuilderBtn')?.addEventListener('click', openDeckBuilder);
+  $('#challengeDeckBtn')?.addEventListener('click', openDeckBuilder);
+
+  /* Compositeur de Deck */
+  $('#dbCloseBtn')?.addEventListener('click', closeDeckBuilder);
+  $('#dbResetBtn')?.addEventListener('click', () => {
+    dbState.draftIds = getDefaultDeckIds();
+    tap();
+    syncDeckBuilderState();
+    showDbToast('Deck Starter chargé (20 cartes).');
+  });
+  $('#dbSaveBtn')?.addEventListener('click', () => {
+    const valid = validateDeckIds(dbState.draftIds);
+    if(!valid){
+      showDbToast(`Il faut ${DECK_MIN_CARDS} à ${DECK_MAX_CARDS} cartes (max ${DECK_INK_LIMIT} Encre).`, true);
+      return;
+    }
+    saveCustomDeckIds(valid);
+    updateDeckBadges();
+    cardSummon();
+    closeOverlay('#deckBuilderOverlay');
+  });
+  document.querySelectorAll('#dbFilters .col-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      dbState.filter = btn.dataset.fam || 'all';
+      document.querySelectorAll('#dbFilters .col-filter-btn').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      renderDeckBuilderCatalog();
+      const grid = $('#dbCatalogGrid');
+      if(grid) grid.scrollTop = 0;
+      tap();
+    });
+  });
+  $('#deckBuilderOverlay')?.addEventListener('click', e => {
+    if(e.target === $('#deckBuilderOverlay')) closeDeckBuilder();
+  });
 
   /* Fiche plein écran combattant */
   $('#oppDetailClose').addEventListener('click', () => { closeOpponentDetail(); tap(); });
@@ -3291,6 +3656,7 @@ export function openScribeChallenge(){
   };
   resetHpVisuals(PV_JOUEUR);
   closeAllDuelModals();
+  updateDeckBadges();
   $('#duelLobby').classList.add('hidden');
   $('#arenaBoard').classList.add('hidden');
   renderChallengeRoster();
@@ -3389,6 +3755,10 @@ export function closeDuel(suppressMenuMusic = false){
 export function isDuelOpen(){ return !$('#scr6').classList.contains('gone'); }
 
 export function handleDuelEscape(){
+  if($('#deckBuilderOverlay')?.classList.contains('open')){
+    closeDeckBuilder();
+    return;
+  }
   if($('#scribeChallengeOverlay')?.classList.contains('open')){
     closeOverlay('#scribeChallengeOverlay');
     closeDuel();

@@ -228,7 +228,10 @@
           <span class="col-t-kanji">戦場</span>
           <span class="col-t-txt">Choisir un adversaire</span>
         </div>
-        <div class="col-count" id="lobbyDeckBadge">Deck · 20 cartes</div>
+        <button type="button" class="lobby-deck-btn" id="openDeckBuilderBtn" aria-label="Composer mon deck">
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="11" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M9 8h5M9 12h4M8 20h10a2 2 0 0 0 2-2V7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span id="lobbyDeckBadge">Mon Deck · 20c</span>
+        </button>
       </header>
       <div class="lobby-center">
         <div class="opp-grid" id="opponentGrid"></div>
@@ -256,6 +259,7 @@
           <div class="opp-detail-spec" id="oppDetailSpec"></div>
         </div>
         <div class="opp-detail-body">
+          <div class="opp-detail-trait hidden" id="oppDetailTrait"></div>
           <blockquote class="opp-detail-quote" id="oppDetailQuote"></blockquote>
           <p class="opp-detail-style" id="oppDetailStyle"></p>
           <div class="opp-detail-sig">
@@ -600,8 +604,61 @@
         <div class="challenge-roster" id="challengeRoster"></div>
         <div class="pause-confirm-btns challenge-btns">
           <button type="button" class="pause-act" id="challengeBackBtn">Retour</button>
+          <button type="button" class="pause-act" id="challengeDeckBtn">Mon Deck</button>
           <button type="button" class="pause-act primary" id="challengeStartBtn">Lancer le Défi</button>
         </div>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY COMPOSITION DU DECK (LIMITE D'ENCRE) ====== -->
+    <div id="deckBuilderOverlay" class="duel-pause deck-builder-overlay" aria-hidden="true">
+      <div class="db-panel">
+        <header class="db-head">
+          <button type="button" class="col-back db-close" id="dbCloseBtn" aria-label="Fermer le compositeur de deck">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="db-title-wrap">
+            <span class="db-kanji">編成</span>
+            <h2 class="db-title">Mon Deck</h2>
+          </div>
+          <button type="button" class="pause-act primary db-save-btn" id="dbSaveBtn">Valider</button>
+        </header>
+
+        <div class="db-budget">
+          <div class="db-budget-top">
+            <div class="db-ink-info">
+              <span class="db-ink-lbl">Budget d’Encre</span>
+              <b class="db-ink-val" id="dbInkCount">39 / 50</b>
+            </div>
+            <div class="db-cards-info">
+              <b id="dbCardCount">20 / 20 cartes</b>
+              <span class="db-rules-hint">15–20 cartes · max 2×</span>
+            </div>
+            <button type="button" class="db-reset-btn" id="dbResetBtn">Starter</button>
+          </div>
+          <div class="db-ink-track">
+            <div class="db-ink-fill" id="dbInkFill"></div>
+          </div>
+          <div class="db-budget-sub">
+            <span id="dbInkLeft">11 Encre(s) disponible(s)</span>
+            <span class="db-toast" id="dbToast"></span>
+          </div>
+        </div>
+
+        <div class="db-deck-strip-wrap">
+          <div class="db-deck-strip" id="dbDeckStrip" aria-label="Cartes dans le deck"></div>
+        </div>
+
+        <div class="col-filters db-filters" id="dbFilters" role="tablist" aria-label="Filtrer par famille">
+          <button type="button" class="col-filter-btn active" data-fam="all" role="tab" aria-selected="true">Toutes</button>
+          <button type="button" class="col-filter-btn" data-fam="nombre" role="tab" aria-selected="false">Chiffres</button>
+          <button type="button" class="col-filter-btn" data-fam="lettre" role="tab" aria-selected="false">Lettres</button>
+          <button type="button" class="col-filter-btn" data-fam="romain" role="tab" aria-selected="false">Romains</button>
+          <button type="button" class="col-filter-btn" data-fam="kanji" role="tab" aria-selected="false">Kanjis</button>
+          <button type="button" class="col-filter-btn" data-fam="grec" role="tab" aria-selected="false">Grecques</button>
+        </div>
+
+        <div class="db-catalog" id="dbCatalogGrid"></div>
       </div>
     </div>
 
