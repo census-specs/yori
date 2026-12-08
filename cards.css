@@ -130,7 +130,7 @@
    LA CARTE (design unifié "Encre & Or", recto/verso sans coupure)
    ============================================================ */
 .carte-shell{width:7.8em;height:10.65em;perspective:60em;cursor:pointer}
-.col-grid .carte-shell{font-size:clamp(14px, 1.85vw, 23px)}
+.col-grid .carte-shell{font-size:clamp(16px, 2.4vw, 24px)}
 .cv-stage .carte-shell{
   font-size:clamp(16px, min(10.6vw, 5.55dvh), 48px);
   perspective:90em;
@@ -239,7 +239,7 @@
   color:rgba(255,215,160,.36);flex-shrink:0}
 
 /* ============================================================
-   VISIONNEUSE PLEIN ÉCRAN (VUE UNIQUE SANS SCROLL)
+   VISIONNEUSE PLEIN ÉCRAN — fiche de carte (mobile & PC)
    ============================================================ */
 .cardview{
   position:fixed;
@@ -247,8 +247,9 @@
   z-index:60;
   overflow:hidden;
   background:
-    radial-gradient(ellipse at 50% 38%, rgba(251,191,36,.1) 0%, transparent 60%),
-    radial-gradient(ellipse at 50% 88%, rgba(56,189,248,.06) 0%, transparent 55%),
+    radial-gradient(ellipse at 18% 12%, rgba(251,191,36,.09) 0%, transparent 52%),
+    radial-gradient(ellipse at 82% 90%, rgba(56,189,248,.06) 0%, transparent 55%),
+    repeating-linear-gradient(0deg, rgba(229,185,92,.018) 0 1px, transparent 1px 44px),
     linear-gradient(160deg, rgba(10,9,15,.985), rgba(5,4,8,.995));
   backdrop-filter:blur(10px);
   -webkit-backdrop-filter:blur(10px);
@@ -267,16 +268,16 @@
 .cv-shell{
   width:100%;
   height:100%;
-  max-width:960px;
+  max-width:1120px;
   margin:0 auto;
   overflow:hidden;
   display:flex;
   flex-direction:column;
-  justify-content:space-between;
   padding:max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-  gap:clamp(6px, 1.2dvh, 12px);
+  gap:clamp(8px, 1.4dvh, 14px);
 }
 
+/* --- barre supérieure --- */
 .cv-topbar{
   display:flex;
   align-items:center;
@@ -317,7 +318,6 @@
   white-space:nowrap;
   flex-shrink:0;
 }
-
 .cv-close{
   position:static;
   width:44px;
@@ -335,6 +335,7 @@
 .cv-close:hover{ border-color:#fbbf24; background:rgba(50,24,14,.92) }
 .cv-close:active{ transform:scale(.93) }
 
+/* --- scène : carte + fiche --- */
 .cv-stage-area{
   flex:1;
   min-height:0;
@@ -343,17 +344,23 @@
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:clamp(8px, 1.4dvh, 14px);
+  gap:clamp(8px, 1.4dvh, 16px);
 }
 .cv-stage{
   display:grid;
   place-items:center;
-  transform:scale(.92);
+  min-height:0;
+  flex-shrink:1;
+  transform:scale(.94);
   transition:transform .34s cubic-bezier(.2,1.15,.3,1);
 }
 .cardview.open .cv-stage{ transform:none }
+.cv-stage .carte-shell{
+  font-size:clamp(15px, min(10.4vw, 5.2dvh), 52px);
+  perspective:90em;
+}
 
-/* Mise à l'échelle typographique dédiée du Verso pour lecture intégrale sans scroll */
+/* Verso à grande échelle : lecture intégrale sans scroll */
 .cv-stage .carte.flipped .c-verso{
   box-shadow:0 .4em 1.6em rgba(0,0,0,.78), 0 0 1.2em rgba(251,191,36,.24);
 }
@@ -376,19 +383,32 @@
 }
 .cv-stage .c-v-foot{ margin-top:.28em; font-size:.34em; letter-spacing:.3em }
 
-/* Bandeau compact d'effets et description sous le Recto */
+/* --- fiche d'information sous/à côté de la carte --- */
 .cv-below{
   flex-shrink:0;
-  width:min(100%, 480px);
-  min-height:64px;
+  width:min(100%, 520px);
+  max-height:27dvh;
+  overflow-y:auto;
+  scrollbar-width:none;
   display:flex;
   flex-direction:column;
   justify-content:center;
-  padding:8px 12px;
-  border-radius:10px;
-  background:rgba(16,17,26,.86);
-  border:1px solid rgba(251,191,36,.22);
+  padding:10px 14px;
+  border-radius:12px;
+  background:linear-gradient(180deg, rgba(22,20,30,.92), rgba(12,11,18,.94));
+  border:1px solid rgba(251,191,36,.26);
+  box-shadow:0 8px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,220,150,.06);
   text-align:center;
+  position:relative;
+}
+.cv-below::-webkit-scrollbar{ display:none }
+.cv-below::before{
+  content:"";
+  position:absolute;
+  inset:4px;
+  border:1px solid rgba(251,191,36,.1);
+  border-radius:9px;
+  pointer-events:none;
 }
 .cv-below-recto.hidden,
 .cv-below-verso.hidden{ display:none }
@@ -397,25 +417,33 @@
   flex-wrap:wrap;
   align-items:center;
   justify-content:center;
-  gap:5px;
-  font:700 11px/1.2 var(--ui);
-  letter-spacing:.06em;
-  text-transform:uppercase;
-  color:#94a3b8;
+  gap:6px;
 }
-.cv-meta-sep{ color:rgba(251,191,36,.55) }
+.cv-below-meta > span:not(.cv-meta-sep){
+  padding:3px 9px;
+  border-radius:999px;
+  font:700 10.5px/1.2 var(--ui);
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:#e2e8f0;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.12);
+}
+.cv-below-meta > span:first-child{
+  color:#fde68a;
+  background:rgba(217,119,6,.16);
+  border-color:rgba(251,191,36,.42);
+}
+.cv-below-meta .cv-meta-sep{ padding:0; background:none; border:none; color:rgba(251,191,36,.5) }
 .cv-below-desc{
-  margin:4px 0 0;
-  font-family:'Plus Jakarta Sans', var(--ui), sans-serif;
-  font-size:clamp(11.5px, 3vw, 13px);
-  line-height:1.34;
+  margin:7px 0 0;
+  font:500 clamp(12px, 3.2vw, 14px)/1.4 var(--ui);
+  font-style:italic;
   color:#fef3c7;
 }
 .cv-below-fx{
-  margin-top:4px;
-  font-family:'Plus Jakarta Sans', var(--ui), sans-serif;
-  font-size:clamp(11px, 2.8vw, 12.5px);
-  line-height:1.3;
+  margin-top:6px;
+  font:600 clamp(11.5px, 3vw, 13px)/1.35 var(--ui);
   color:#cbd5e1;
 }
 .cv-below-fx b{ color:#fde68a; font-weight:700 }
@@ -426,11 +454,12 @@
   color:rgba(253,230,138,.84);
 }
 
+/* --- actions --- */
 .cv-card-actions{
   flex-shrink:0;
   display:grid;
   grid-template-columns:auto minmax(0, 1fr) auto;
-  width:min(100%, 480px);
+  width:min(100%, 560px);
   margin:0 auto;
   gap:8px;
 }
@@ -438,7 +467,7 @@
 .cv-flip-btn{
   min-height:44px;
   padding:8px 14px;
-  border-radius:8px;
+  border-radius:9px;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -464,6 +493,31 @@
 .cv-flip-btn:active{ transform:scale(.96) }
 .cv-nav-btn .svg-ic,
 .cv-flip-btn .svg-ic{ width:16px; height:16px }
+
+/* --- PC : la carte à gauche, la fiche à droite --- */
+@media (min-width: 861px){
+  .cv-stage-area{
+    flex-direction:row;
+    align-items:center;
+    justify-content:center;
+    gap:clamp(24px, 4vw, 56px);
+  }
+  .cv-stage{ flex:0 0 auto }
+  .cv-stage .carte-shell{ font-size:clamp(20px, min(6.2vw, 7dvh), 54px) }
+  .cv-below{
+    flex:0 1 400px;
+    width:auto;
+    max-height:min(64dvh, 560px);
+    justify-content:flex-start;
+    text-align:left;
+    padding:18px 20px;
+  }
+  .cv-below::before{ inset:6px }
+  .cv-below-meta{ justify-content:flex-start }
+  .cv-below-desc,
+  .cv-below-fx{ text-align:left }
+  .cv-card-actions{ width:min(100%, 560px) }
+}
 
 /* ---------- Sceau Sacré Imbu & Carte Scellée ---------- */
 .has-art-img .c-art{
@@ -553,7 +607,7 @@
     grid-template-columns:repeat(4, minmax(0, 1fr));
     gap:10px;
   }
-  .col-grid .carte-shell{ font-size:clamp(9px, 2.75vw, 16px) }
+  .col-grid .carte-shell{ font-size:clamp(13px, calc(3.2vw - 2px), 26px) }
 }
 
 @media (max-width: 640px){
@@ -587,11 +641,11 @@
     font-size:12px;
   }
   .col-grid{
-    grid-template-columns:repeat(4, minmax(0, 1fr));
-    gap:6px;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:8px;
     padding:4px 8px 16px;
   }
-  .col-grid .carte-shell{ font-size:clamp(8.5px, 2.75vw, 15px) }
+  .col-grid .carte-shell{ font-size:clamp(14px, calc(4.27vw - 1.4px), 27px) }
   .col-grid .c-art{ min-height:3.7em; padding:.2em .16em }
   .col-grid .c-effet{
     font-size:.45em;
@@ -619,11 +673,8 @@
   .cv-topbar-title{ font-size:.98rem }
   .cv-pos{ font-size:.8rem }
   .cv-stage-area{ gap:8px }
-  .cv-stage .carte-shell{ font-size:clamp(16px, min(10.8vw, 5.55dvh), 44px) }
-  .cv-below{ padding:7px 10px }
-  .cv-below-meta{ font-size:10.5px; gap:4px }
-  .cv-below-desc{ font-size:11.5px; line-height:1.3 }
-  .cv-below-fx{ font-size:11px; line-height:1.25 }
+  .cv-stage .carte-shell{ font-size:clamp(15px, min(10.8vw, 5.2dvh), 44px) }
+  .cv-below{ padding:8px 10px }
   .cv-nav-btn,
   .cv-flip-btn{
     min-height:44px;
@@ -631,6 +682,18 @@
     font-size:12px;
   }
   .cv-lbl-ext{ display:none }
+}
+
+@media (max-width: 420px){
+  .col-grid{
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:10px;
+    padding:4px 8px 16px;
+  }
+  .col-grid .carte-shell{ font-size:clamp(16px, calc(6.41vw - 2.05px), 28px) }
+  .col-grid .c-effet{
+    -webkit-line-clamp:2;
+  }
 }
 
 /* Mobile paysage (hauteur réduite, sans défilement) */
