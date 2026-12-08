@@ -787,6 +787,27 @@ function renderRow(sel, arr, sideKey, isBack){
   });
 }
 
+function canDirectAttackNow(){
+  return !G.busyCombat
+    && G.activeSide === 'player'
+    && G.phase === 'COMBAT'
+    && G.selectedAttackerSlot !== null
+    && G.enemy.front.every(m => m === null);
+}
+
+function triggerDirectAttack(){
+  if(!canDirectAttackNow()) return false;
+  const tut = getTutStep();
+  if(tut && (tut.kind !== 'attack' || tut.targetSide !== 'direct')){
+    nudgeTutorial();
+    return true;
+  }
+  const attSlot = G.selectedAttackerSlot;
+  G.selectedAttackerSlot = null;
+  executeAttack('player', attSlot, 'enemy', null);
+  return true;
+}
+
 function isAttackOrHarmTarget(){
   if(G.phase === 'COMBAT' && G.selectedAttackerSlot !== null) return true;
   return G.targetMode?.kind === 'spell_enemy_monster';
@@ -883,9 +904,11 @@ function renderHud(){
   $('#enemyGyCount').textContent = G.enemy.graveyard.length;
   $('#playerGyCount').textContent = G.player.graveyard.length;
 
-  const canDirect = G.phase === 'COMBAT' && G.selectedAttackerSlot !== null && G.enemy.front.every(m => m === null);
+  const canDirect = canDirectAttackNow();
   const ez = $('#enemyTargetZone');
+  const ef = $('.field-zone.enemy-field');
   ez.classList.toggle('direct-target', canDirect);
+  ef?.classList.toggle('direct-target', canDirect);
 
   $('#turnNum').textContent = 'TOUR ' + G.turn;
   $('#turnDot').classList.toggle('enemy', G.activeSide === 'enemy');
@@ -920,7 +943,9 @@ function renderHud(){
   const tut = getTutStep();
   combatBtn?.classList.toggle('tut-highlight', Boolean(tut && G.activeSide === 'player' && G.phase === 'MAIN' && tut.kind === 'enter_combat'));
   endBtn?.classList.toggle('tut-highlight', Boolean(tut && G.activeSide === 'player' && tut.kind === 'end_turn'));
-  ez?.classList.toggle('tut-highlight', Boolean(tut && canDirect && tut.kind === 'attack' && tut.targetSide === 'direct'));
+  const tutDirect = Boolean(tut && canDirect && tut.kind === 'attack' && tut.targetSide === 'direct');
+  ez?.classList.toggle('tut-highlight', tutDirect);
+  ef?.classList.toggle('tut-highlight', tutDirect);
   syncTutorialUi();
 
   /* Synergies typographiques des deux camps */
@@ -1699,7 +1724,7 @@ function onFrontSlotClick(sideKey, idx){
         const hasEnemy = G.enemy.front.some(m => m !== null);
         setBanner(hasEnemy
           ? `Attaquant : ${inst.nom} (${getEffectiveAtk('player', idx)} ATK) — Touchez un monstre adverse !`
-          : `Terrain adverse vide — Touchez ${G.opponent.nom} pour attaquer directement !`);
+          : `Terrain adverse vide — Touchez le terrain adverse ou ${G.opponent.nom} pour attaquer directement !`);
       } else {
         setBanner('Mode Combat — Touchez un monstre prêt pour attaquer !');
       }
@@ -1761,6 +1786,7 @@ function onBackSlotClick(sideKey, idx){
   if(!inst) return;
 
   if(sideKey === 'enemy'){
+    if(canDirectAttackNow()) return;
     inspect(
       'Carte Posée (Adversaire)',
       'Face Cachée (Horizontale)',
@@ -3150,18 +3176,12 @@ export function initDuel(){
   });
   $('#duelInspector').addEventListener('click', closeInspector);
 
-  /* Attaque directe sur avatar adverse */
+  /* Attaque directe sur avatar ou terrain adverse */
   $('#enemyTargetZone').addEventListener('click', () => {
-    if(!G.busyCombat && G.phase === 'COMBAT' && G.selectedAttackerSlot !== null && G.enemy.front.every(m => m === null)){
-      const tut = getTutStep();
-      if(tut && (tut.kind !== 'attack' || tut.targetSide !== 'direct')){
-        nudgeTutorial();
-        return;
-      }
-      const attSlot = G.selectedAttackerSlot;
-      G.selectedAttackerSlot = null;
-      executeAttack('player', attSlot, 'enemy', null);
-    }
+    triggerDirectAttack();
+  });
+  $('.field-zone.enemy-field')?.addEventListener('click', () => {
+    triggerDirectAttack();
   });
 
   /* Cimetières */

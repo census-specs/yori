@@ -5,7 +5,7 @@
 import { tap, tick, whoosh, bell, playMusicScene } from './audio.js';
 import { getCardById, buildCarte } from './cards.js';
 import { openStoryTutorialDuel, openStoryFreeDuel } from './duel.js';
-import { getStoryProgress, markChapter1Done, markChapter2Done, onProgressChange } from './progression.js';
+import { getStoryProgress, markChapter1Done, markChapter2Done, markChapter3Done, onProgressChange } from './progression.js';
 
 const $ = s => document.querySelector(s);
 
@@ -21,9 +21,10 @@ const IMG = {
 };
 
 const PORTRAITS = {
-  naru:  '/src/assets/images/naru_fairy_portrait_1796719905090.jpg',
-  yori:  '/src/assets/images/portrait_yori_1796637812433.jpg',
-  renji: '/src/assets/images/portrait_renji_human_1796640307788.jpg'
+  naru:    '/src/assets/images/naru_fairy_portrait_1796719905090.jpg',
+  yori:    '/src/assets/images/portrait_yori_1796637812433.jpg',
+  renji:   '/src/assets/images/portrait_renji_human_1796640307788.jpg',
+  hypatie: '/src/assets/images/portrait_hypatie_1796637813796.jpg'
 };
 
 const CHAPTERS = {
@@ -149,6 +150,58 @@ const CHAPTERS = {
         text: "Imbu vient de rejoindre ton deck en Duel et en Défi du Scribe, et son vrai visage est révélé dans ta Collection ! Bientôt, nous ouvrirons la porte des Dieux !"
       }
     ]
+  },
+
+  3: {
+    id: 3,
+    kanji: '第三章',
+    headerTitle: 'Chapitre 3 — Voix vers les Dieux',
+    tag: 'Chapitre 3 · Duel Libre contre Hypatie',
+    title: 'Voix vers les Dieux',
+    thumb: IMG.ch2Imbu,
+    reward: 'Récompense : Ω — La Fin de Tout',
+    desc: 'Le Sceau Imbu réveille un sanctuaire ancien. Bats Hypatie, l’Oracle des Nombres, pour porter ta voix jusqu’aux Dieux et obtenir la carte Oméga.',
+    endTitle: 'Chapitre 3 Accompli',
+    endSub: 'Ta voix résonne désormais jusqu’aux cieux ! Hypatie s’incline devant ton pinceau, et la carte Ω « La Fin de Tout » s’ajoute à ta gloire.',
+    intro: [
+      {
+        img: IMG.gods, crop: 'crop-gods', anim: 'anim-pan-down', flash: false,
+        tag: 'L’Éveil du Sceau', speaker: 'narrateur', name: 'Narrateur', role: 'Légende des Cieux',
+        text: 'Porté par la lumière d’Imbu, le pinceau de Yori trace dans les nuées les premières runes d’une prière ancienne. Au-dessus des nuages, les Dieux s’éveillent à ce murmure.'
+      },
+      {
+        img: IMG.ch2Imbu, crop: 'crop-ch2-imbu', anim: 'anim-ink-wipe', flash: true,
+        tag: 'Résonance Sacrée', speaker: 'yori', name: 'Yori', role: 'Jeune Scribe',
+        text: 'Le Sceau Imbu vibre entre mes doigts… Chaque mot que j’y grave s’envole comme une flèche d’or vers le sommet des cieux !'
+      },
+      {
+        img: IMG.ch2Temple, crop: 'crop-ch2-temple', anim: 'anim-pan-right', flash: false,
+        tag: 'Le Sanctuaire Éveillé', speaker: 'naru', name: 'Naru', role: 'Fée du Pinceau',
+        text: 'Prends garde, Yori ! Une gardienne céleste garde l’accès aux Dieux. Hypatie, l’Oracle des Nombres, mesure chaque âme avant de laisser passer une voix.'
+      },
+      {
+        img: IMG.ch2Duel, crop: 'crop-ch2-duel', anim: 'anim-chaos-shake', flash: true,
+        tag: 'L’Oracle aux Aguets', speaker: 'hypatie', name: 'Hypatie', role: 'Oracle des Nombres',
+        text: 'Un mortel ose s’adresser aux Dieux ? Prouve-moi que ton esprit peut embrasser l’Infini et mes chiffres sacrés. En garde !'
+      },
+      {
+        img: IMG.gods, crop: 'crop-gods', anim: 'anim-ken-zoom', flash: false,
+        tag: 'La Voix S’Élève', speaker: 'yori', name: 'Yori', role: 'Duelliste',
+        text: 'Pour réparer mon erreur et restaurer la paix, aucune équation ne m’arrêtera ! Que ce duel porte ma voix jusqu’aux Dieux !'
+      }
+    ],
+    epilogue: [
+      {
+        img: IMG.ch2Duel, crop: 'crop-ch2-duel', anim: 'anim-ink-wipe', flash: true,
+        tag: 'La Voix entendue', speaker: 'hypatie', name: 'Hypatie', role: 'Oracle des Nombres',
+        text: 'Remarquable… Tu as su résoudre l’énigme de l’Infini. Les cieux s’ouvrent devant ton pinceau : porte cette carte divine, « La Fin de Tout ».'
+      },
+      {
+        img: IMG.naru, crop: 'crop-naru', anim: 'anim-ken-zoom', flash: false,
+        tag: 'Au Seuil des Cieux', speaker: 'naru', name: 'Naru', role: 'Fée du Pinceau',
+        text: 'Ta voix résonne maintenant parmi les Dieux, Yori ! Prépare ton deck pour l’ultime épreuve qui nous attend au sommet.'
+      }
+    ]
   }
 };
 
@@ -186,6 +239,8 @@ function renderSpeakerPic(speaker){
     box.innerHTML = `<img src="${PORTRAITS.yori}" alt="Yori">`;
   } else if(speaker === 'renji'){
     box.innerHTML = `<img src="${PORTRAITS.renji}" alt="Renji">`;
+  } else if(speaker === 'hypatie'){
+    box.innerHTML = `<img src="${PORTRAITS.hypatie}" alt="Hypatie">`;
   } else {
     box.innerHTML = `<span class="story-narrator-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 3.5l2 2-9.5 9.5-2-2 9.5-9.5z" fill="currentColor"/><path d="M9 13l-3.5 3.5c-.9.9-1.1 2.4-.5 3.5 1.1.6 2.6.4 3.5-.5L12 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
   }
@@ -194,6 +249,11 @@ function renderSpeakerPic(speaker){
 /* ---------- Carte des Chapitres ---------- */
 function syncMapUi(){
   const prog = getStoryProgress();
+  const ch3Unlocked = Boolean(prog.ch2Done);
+  if(!ch3Unlocked && state.selectedMapCh === 3){
+    state.selectedMapCh = prog.ch1Done ? 2 : 1;
+  }
+
   const statusEl = $('#storyMapImbuStatus');
   if(statusEl){
     statusEl.textContent = prog.imbuUnlocked ? 'Imbu : Actif dans le Deck' : 'Imbu : Scellé';
@@ -201,6 +261,9 @@ function syncMapUi(){
 
   const ch1Node = document.querySelector('.map-node[data-ch="1"]');
   const ch2Node = document.querySelector('.map-node[data-ch="2"]');
+  const ch3Node = document.querySelector('.map-node[data-ch="3"]');
+  const path23 = $('#mapPath23');
+
   if(ch1Node){
     ch1Node.classList.toggle('is-done', prog.ch1Done);
     ch1Node.classList.toggle('is-selected', state.selectedMapCh === 1);
@@ -212,6 +275,18 @@ function syncMapUi(){
     ch2Node.classList.toggle('is-selected', state.selectedMapCh === 2);
     const st2 = $('#mapStateCh2');
     if(st2) st2.textContent = prog.ch2Done ? 'Accompli' : (prog.ch1Done ? 'Suivant' : 'Nouveau');
+  }
+  if(ch3Node){
+    ch3Node.classList.toggle('is-locked', !ch3Unlocked);
+    ch3Node.setAttribute('aria-disabled', ch3Unlocked ? 'false' : 'true');
+    ch3Node.classList.toggle('is-done', prog.ch3Done);
+    ch3Node.classList.toggle('is-selected', ch3Unlocked && state.selectedMapCh === 3);
+    const st3 = $('#mapStateCh3');
+    if(st3) st3.textContent = prog.ch3Done ? 'Accompli' : (ch3Unlocked ? 'Suivant' : 'Scellé');
+  }
+  if(path23){
+    path23.classList.toggle('map-link-locked', !ch3Unlocked);
+    path23.classList.toggle('map-link-glow', ch3Unlocked);
   }
 
   const ch = CHAPTERS[state.selectedMapCh] || CHAPTERS[1];
@@ -353,6 +428,17 @@ function launchChapterDuel(){
     }, () => {
       openStoryMap(1);
     });
+  } else if(chId === 3){
+    openStoryFreeDuel('hypatie', {
+      pauseSub: 'Chapitre 3 — Duel Libre contre Hypatie',
+      winTitle: 'Hypatie Vaincue !',
+      winDesc: 'Tu as triomphé de l’Oracle des Nombres dans un duel libre. Ta voix porte désormais jusqu’aux Dieux !',
+      winBtnLabel: 'Réveiller la Voix'
+    }, () => {
+      openStoryEpilogue(3);
+    }, () => {
+      openStoryMap(3);
+    });
   } else {
     openStoryFreeDuel('renji', {
       pauseSub: 'Chapitre 2 — Duel Libre contre Renji',
@@ -374,6 +460,7 @@ function openEndCard(){
 
   if(chId === 1) markChapter1Done();
   else if(chId === 2) markChapter2Done();
+  else if(chId === 3) markChapter3Done();
 
   $('#storyEndKanji').textContent = ch.kanji;
   $('#storyEndTitle').textContent = ch.endTitle;
@@ -382,10 +469,25 @@ function openEndCard(){
   const rewardBox = $('#storyEndRewardBox');
   const rewardPreview = $('#storyEndCardPreview');
   if(rewardBox && rewardPreview){
+    const badgeEl = rewardBox.querySelector('.story-reward-badge');
+    const titleEl = rewardBox.querySelector('.story-end-reward-info b');
+    const smallEl = rewardBox.querySelector('.story-end-reward-info small');
+
     if(chId === 2){
       rewardPreview.innerHTML = '';
       const imbu = getCardById('s-imbu');
       if(imbu) rewardPreview.appendChild(buildCarte(imbu));
+      if(badgeEl) badgeEl.textContent = 'Carte Sacrée Débloquée';
+      if(titleEl) titleEl.textContent = 'Imbu, Sceau Divin';
+      if(smallEl) smallEl.textContent = 'Ajoutée automatiquement à votre Deck (Duel & Défi) et révélée dans la Collection.';
+      rewardBox.classList.remove('hidden');
+    } else if(chId === 3){
+      rewardPreview.innerHTML = '';
+      const omega = getCardById('gOM');
+      if(omega) rewardPreview.appendChild(buildCarte(omega));
+      if(badgeEl) badgeEl.textContent = 'Carte Divine Révélée';
+      if(titleEl) titleEl.textContent = 'Ω — La Fin de Tout';
+      if(smallEl) smallEl.textContent = 'Récompense du Chapitre 3 : la carte Oméga « La Fin de Tout » couronne ta victoire face à Hypatie.';
       rewardBox.classList.remove('hidden');
     } else {
       rewardBox.classList.add('hidden');
@@ -434,7 +536,9 @@ function advanceSlide(){
 
 export function openStoryMap(focusChapterId){
   const prog = getStoryProgress();
-  state.selectedMapCh = focusChapterId || (prog.ch1Done && !prog.ch2Done ? 2 : 1);
+  const defaultCh = (prog.ch2Done && !prog.ch3Done) ? 3 : (prog.ch1Done && !prog.ch2Done ? 2 : 1);
+  const canFocus = focusChapterId && (focusChapterId !== 3 || prog.ch2Done);
+  state.selectedMapCh = canFocus ? focusChapterId : defaultCh;
   state.open = true;
   showMapView();
   const scr = $('#scr7');
@@ -446,6 +550,7 @@ export function openStoryMap(focusChapterId){
 }
 
 export function openStoryChapter(chapterId = 1){
+  if(chapterId === 3 && !getStoryProgress().ch2Done) return;
   const ch = CHAPTERS[chapterId] || CHAPTERS[1];
   state.open = true;
   state.chapterId = ch.id;
@@ -509,6 +614,7 @@ export function initStory(){
     btn.addEventListener('click', () => {
       const chId = Number(btn.dataset.ch);
       if(!CHAPTERS[chId]) return;
+      if(chId === 3 && !getStoryProgress().ch2Done) return;
       state.selectedMapCh = chId;
       tap();
       syncMapUi();
@@ -564,7 +670,7 @@ export function initStory(){
 
   $('#storyEndMapBtn')?.addEventListener('click', () => {
     tap();
-    openStoryMap(state.chapterId === 1 ? 2 : 2);
+    openStoryMap(state.chapterId === 1 ? 2 : 3);
   });
 
   $('#storyEndMenuBtn')?.addEventListener('click', () => {
