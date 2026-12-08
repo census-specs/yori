@@ -6,6 +6,7 @@ import { initParticles } from './particles.js';
 import { initScreens } from './screens.js';
 import { initCollection } from './cards.js';
 import { initDuel } from './duel.js';
+import { initStory } from './story.js';
 import { initPWA } from './pwa.js';
 
 // déblocage de l'audio au premier geste + blocage du scroll mobile
@@ -17,5 +18,6 @@ document.addEventListener('touchmove', e => {
 initParticles();
 initCollection();
 initDuel();
+initStory();
 initScreens();
 initPWA();

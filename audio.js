@@ -10,6 +10,7 @@ export const TRACK_CATALOG = [
   { key: 'title',      label: 'Écran Titre YORI',        file: 'title.mp3',      loop: true,  tempo: 104, scale: [196, 233.08, 293.66, 349.23, 392],         mood: 'cinematic' },
   { key: 'menu',       label: 'Menu Principal (Feu)',    file: 'menu.mp3',       loop: true,  tempo: 112, scale: [220, 246.94, 293.66, 329.63, 440, 493.88], mood: 'campfire' },
   { key: 'collection', label: 'Collection des Cartes',   file: 'collection.mp3', loop: true,  tempo: 84,  scale: [261.63, 293.66, 349.23, 392, 523.25],      mood: 'calm' },
+  { key: 'story',      label: 'Mode Histoire (Récit)',   file: 'story.mp3',      loop: true,  tempo: 78,  scale: [220, 246.94, 293.66, 329.63, 440],         mood: 'story' },
   { key: 'lobby',      label: 'Choix de l’Adversaire',   file: 'lobby.mp3',      loop: true,  tempo: 122, scale: [196, 220, 261.63, 293.66, 392],            mood: 'tense' },
   { key: 'duel',       label: 'Arène — Duel Standard',   file: 'duel.mp3',       loop: true,  tempo: 138, scale: [220, 261.63, 329.63, 392, 440, 523.25],    mood: 'battle' },
   { key: 'boss',       label: 'Arène — Duel de Boss',    file: 'boss.mp3',       loop: true,  tempo: 148, scale: [146.83, 174.61, 220, 261.63, 293.66, 440], mood: 'boss' },
@@ -230,6 +231,7 @@ function startSynthForScene(meta){
     cinematic: [0, 2, 4, -1, 3, 2, 1, -1],
     campfire:  [0, 2, 3, 4, 2, -1, 4, 5, 3, 2, 1, -1],
     calm:      [0, -1, 2, 4, -1, 3, 1, -1],
+    story:     [0, -1, 2, 3, -1, 4, 2, -1],
     tense:     [0, 0, 2, 1, 3, 2, 4, -1],
     battle:    [0, 2, 4, 3, 5, 4, 2, 1],
     boss:      [0, 3, 4, 5, 4, 3, 2, 5]

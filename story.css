@@ -1,0 +1,796 @@
+/* ============================================================
+   story.css — Mode Histoire YORI (Manga Noir, Blanc & Touches d'Or)
+   Diaporama animé style PowerPoint + écriture progressive
+   ============================================================ */
+
+.storyscr{
+  background:radial-gradient(ellipse at 50% 35%, #16131c 0%, #07060b 75%, #030306 100%);
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:max(.75rem, env(safe-area-inset-top)) max(.9rem, env(safe-area-inset-right)) max(.8rem, env(safe-area-inset-bottom)) max(.9rem, env(safe-area-inset-left));
+  gap:.65rem;
+  z-index:35;
+}
+.story-map-view,
+.story-slides-view{
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:.65rem;
+  flex:1;
+  min-height:0;
+  width:100%;
+}
+.story-map-view.hidden,
+.story-slides-view.hidden{
+  display:none;
+}
+
+/* ---------- En-tête du chapitre ---------- */
+.story-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.75rem;
+  width:min(1040px, 100%);
+  margin:0 auto;
+  z-index:3;
+}
+.story-title-pill{
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+  padding:.38rem .85rem;
+  border-radius:.45rem;
+  background:rgba(12,11,17,.88);
+  border:1px solid rgba(251,191,36,.42);
+  box-shadow:0 .25rem 1rem rgba(0,0,0,.55);
+}
+.story-ch-kanji{
+  font-family:var(--kanji);
+  font-size:1.1rem;
+  color:#fbbf24;
+  line-height:1;
+}
+.story-ch-name{
+  font-family:var(--disp);
+  font-size:clamp(.78rem, 1.5vw, .98rem);
+  letter-spacing:.06em;
+  color:#faf5e8;
+}
+.story-progress{
+  font-family:var(--ui);
+  font-weight:700;
+  font-size:.86rem;
+  letter-spacing:.08em;
+  color:#fde68a;
+  padding:.34rem .75rem;
+  border-radius:.4rem;
+  background:rgba(12,11,17,.88);
+  border:1px solid rgba(251,191,36,.28);
+  white-space:nowrap;
+}
+
+/* ---------- Scène Manga style PowerPoint ---------- */
+.story-stage-wrap{
+  position:relative;
+  flex:1;
+  min-height:0;
+  width:min(1040px, 100%);
+  margin:0 auto;
+  display:grid;
+  place-items:center;
+}
+
+.story-panel-frame{
+  position:relative;
+  width:100%;
+  height:100%;
+  max-height:58vh;
+  border-radius:.55rem;
+  overflow:hidden;
+  background:#09090d;
+  border:3px solid #f5f2ea;
+  box-shadow:
+    0 0 0 2px #050508,
+    0 0 0 3px rgba(251,191,36,.55),
+    0 1.3rem 3.4rem rgba(0,0,0,.86);
+}
+
+.story-panel-img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center center;
+  transform:scale(1.12);
+  will-change:transform, opacity, clip-path, filter;
+}
+
+/* Cadrages spécifiques pour éliminer les marges papier des planches */
+.story-panel-img.crop-gods{ object-position:50% 42%; transform:scale(1.36) }
+.story-panel-img.crop-discovery{ object-position:50% 52%; transform:scale(1.14) }
+.story-panel-img.crop-chaos{ object-position:50% 48%; transform:scale(1.16) }
+.story-panel-img.crop-naru{ object-position:50% 48%; transform:scale(1.24) }
+.story-panel-img.crop-pact{ object-position:50% 50%; transform:scale(1.06) }
+.story-panel-img.crop-ch2-temple{ object-position:50% 48%; transform:scale(1.14) }
+.story-panel-img.crop-ch2-duel{ object-position:50% 46%; transform:scale(1.16) }
+.story-panel-img.crop-ch2-imbu{ object-position:50% 50%; transform:scale(1.12) }
+
+/* Trame manga & grain d'encre */
+.story-halftone{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.09) 1px, transparent 1px);
+  background-size:4px 4px;
+  mix-blend-mode:overlay;
+  opacity:.42;
+  z-index:2;
+}
+.story-vignette{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:
+    linear-gradient(180deg, rgba(5,4,9,.36) 0%, transparent 18%, transparent 72%, rgba(5,4,9,.72) 100%),
+    radial-gradient(ellipse at center, transparent 58%, rgba(4,3,8,.68) 100%);
+  z-index:3;
+}
+.story-gold-flash{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:radial-gradient(circle at 50% 45%, rgba(251,191,36,.75), rgba(255,255,255,.25) 45%, transparent 75%);
+  opacity:0;
+  z-index:4;
+}
+.story-gold-flash.fire{ animation:storyFlash .75s ease-out forwards }
+
+.story-scene-tag{
+  position:absolute;
+  top:.85rem;
+  left:.95rem;
+  z-index:5;
+  padding:.28rem .7rem;
+  border-radius:.3rem;
+  background:rgba(5,4,9,.86);
+  border:1px solid rgba(251,191,36,.6);
+  color:#fde68a;
+  font-family:var(--ui);
+  font-size:.82rem;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  box-shadow:0 .2rem .8rem rgba(0,0,0,.6);
+}
+
+/* Animations PowerPoint des planches */
+.story-panel-img.anim-ken-zoom{ animation:pptKenZoom 9s ease-out forwards }
+.story-panel-img.anim-pan-down{ animation:pptPanDown 9s ease-out forwards }
+.story-panel-img.anim-pan-right{ animation:pptPanRight 9s ease-out forwards }
+.story-panel-img.anim-chaos-shake{ animation:pptChaosShake .65s ease-out, pptKenZoom 9s ease-out forwards }
+.story-panel-img.anim-ink-wipe{ animation:pptInkWipe .8s cubic-bezier(.22,1,.36,1) forwards, pptKenZoom 9s ease-out forwards }
+
+@keyframes pptKenZoom{
+  0%{ opacity:0; filter:contrast(1.15) brightness(.7); transform:scale(1.14) }
+  12%{ opacity:1; filter:contrast(1.06) brightness(1) }
+  100%{ opacity:1; filter:contrast(1.04) brightness(1); transform:scale(1.26) }
+}
+@keyframes pptPanDown{
+  0%{ opacity:0; transform:scale(1.36) translateY(-4%) }
+  14%{ opacity:1 }
+  100%{ opacity:1; transform:scale(1.42) translateY(4%) }
+}
+@keyframes pptPanRight{
+  0%{ opacity:0; transform:scale(1.2) translateX(-3%) }
+  14%{ opacity:1 }
+  100%{ opacity:1; transform:scale(1.24) translateX(3%) }
+}
+@keyframes pptChaosShake{
+  0%{ transform:scale(1.2) translate(0,0) }
+  18%{ transform:scale(1.23) translate(-1.2%, .8%) }
+  38%{ transform:scale(1.22) translate(1.2%, -1%) }
+  58%{ transform:scale(1.21) translate(-.8%, .6%) }
+  100%{ transform:scale(1.18) translate(0,0) }
+}
+@keyframes pptInkWipe{
+  0%{ clip-path:polygon(0 0, 0 0, 0 100%, 0 100%); opacity:.2 }
+  100%{ clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity:1 }
+}
+@keyframes storyFlash{
+  0%{ opacity:0 }
+  18%{ opacity:.92 }
+  100%{ opacity:0 }
+}
+
+/* ---------- Boîte de dialogue manga en bas ---------- */
+.story-dialogue-box{
+  position:relative;
+  width:min(1040px, 100%);
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:auto 1fr;
+  gap:.95rem;
+  align-items:stretch;
+  padding:.85rem 1rem .78rem;
+  border-radius:.55rem;
+  background:linear-gradient(160deg, rgba(16,15,22,.96), rgba(8,8,12,.98));
+  border:2px solid #f5f2ea;
+  box-shadow:
+    0 0 0 1px rgba(251,191,36,.45),
+    0 .8rem 2.5rem rgba(0,0,0,.85);
+  cursor:pointer;
+  z-index:4;
+}
+
+.story-auto-bar{
+  position:absolute;
+  left:0;
+  top:0;
+  height:3px;
+  width:0%;
+  background:linear-gradient(90deg, #f59e0b, #fde047);
+  transition:width .1s linear;
+  pointer-events:none;
+}
+
+.story-speaker-pic{
+  width:5.4rem;
+  height:5.4rem;
+  border-radius:.45rem;
+  overflow:hidden;
+  border:2px solid rgba(251,191,36,.75);
+  background:#09090d;
+  display:grid;
+  place-items:center;
+  flex-shrink:0;
+  align-self:center;
+}
+.story-speaker-pic img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 18%;
+  display:block;
+}
+.story-narrator-icon{
+  width:2.5rem;
+  height:2.5rem;
+  color:#fbbf24;
+  display:grid;
+  place-items:center;
+}
+.story-narrator-icon svg{ width:100%; height:100% }
+
+.story-dialogue-body{
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  min-width:0;
+  gap:.5rem;
+}
+
+.story-speaker-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.5rem;
+}
+.story-speaker-name{
+  font-family:var(--disp);
+  font-size:clamp(.92rem, 1.8vw, 1.12rem);
+  letter-spacing:.06em;
+  color:#fbbf24;
+}
+.story-speaker-role{
+  font-size:.76rem;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:#94a3b8;
+}
+
+.story-text-area{
+  font-family:'Plus Jakarta Sans', var(--ui), sans-serif;
+  font-size:clamp(.95rem, 1.85vw, 1.12rem);
+  font-weight:500;
+  line-height:1.5;
+  color:#f8f6f0;
+  min-height:3.1em;
+}
+.story-cursor{
+  display:inline-block;
+  margin-left:.15rem;
+  color:#fbbf24;
+  animation:curB .8s steps(1) infinite;
+}
+.story-cursor.done{ display:none }
+
+/* Barre de boutons : Auto · Passer · Suivant */
+.story-controls{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:.5rem;
+  flex-wrap:wrap;
+}
+.story-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:.38rem;
+  padding:.42rem .85rem;
+  border-radius:.38rem;
+  font-family:var(--ui);
+  font-size:.88rem;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:#e2e8f0;
+  background:rgba(28,30,42,.92);
+  border:1px solid rgba(251,191,36,.32);
+  transition:transform .14s ease, border-color .16s ease, background .16s ease, color .16s ease;
+}
+.story-btn:hover{ border-color:#fbbf24; color:#fff }
+.story-btn:active{ transform:scale(.96) }
+.story-btn .svg-ic{ width:1rem; height:1rem }
+.story-btn.active{
+  background:rgba(217,119,6,.32);
+  border-color:#fbbf24;
+  color:#fef08a;
+  box-shadow:0 0 .9rem rgba(251,191,36,.25);
+}
+.story-btn.primary{
+  background:linear-gradient(135deg, #d97706, #9a3412);
+  border-color:#fde047;
+  color:#fff;
+  box-shadow:0 .25rem 1.1rem rgba(217,119,6,.36);
+}
+
+/* ---------- Fin du Chapitre 1 Overlay ---------- */
+.story-end-overlay{
+  position:absolute;
+  inset:0;
+  z-index:20;
+  display:grid;
+  place-items:center;
+  padding:1.2rem;
+  background:rgba(5,4,10,.86);
+  backdrop-filter:blur(.7rem);
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .25s ease, visibility 0s linear .25s;
+}
+.story-end-overlay.open{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+  transition:opacity .25s ease, visibility 0s;
+}
+.story-end-card{
+  width:min(32rem, 92vw);
+  padding:1.7rem 1.5rem;
+  border-radius:.75rem;
+  text-align:center;
+  background:linear-gradient(160deg, rgba(20,18,28,.98), rgba(9,9,14,.99));
+  border:2px solid #fbbf24;
+  box-shadow:0 1.8rem 4.5rem rgba(0,0,0,.92);
+}
+.story-end-kanji{
+  font-family:var(--kanji);
+  font-size:2.1rem;
+  color:rgba(251,191,36,.55);
+  letter-spacing:.35em;
+  text-indent:.35em;
+}
+.story-end-title{
+  font-family:var(--disp);
+  font-size:1.55rem;
+  color:#fef08a;
+  margin:.35rem 0 .5rem;
+}
+.story-end-sub{
+  font-size:1rem;
+  line-height:1.5;
+  color:#e2e8f0;
+  margin-bottom:1.25rem;
+}
+.story-end-actions{
+  display:flex;
+  gap:.65rem;
+  flex-wrap:wrap;
+}
+.story-end-actions .story-btn{
+  flex:1;
+  min-width:10rem;
+  justify-content:center;
+  padding:.72rem 1rem;
+}
+
+/* ---------- Bulle tutorielle Naru & surbrillance dans l'arène ---------- */
+.naru-tut-bubble{
+  position:fixed;
+  top:max(.45rem, env(safe-area-inset-top));
+  left:50%;
+  transform:translateX(-50%);
+  width:min(44rem, 94vw);
+  z-index:135;
+  display:flex;
+  align-items:center;
+  gap:.7rem;
+  padding:.52rem .85rem;
+  border-radius:.65rem;
+  background:linear-gradient(145deg, rgba(16,14,24,.96), rgba(9,10,16,.97));
+  border:2px solid #fbbf24;
+  box-shadow:0 .65rem 2rem rgba(0,0,0,.8), 0 0 1.2rem rgba(251,191,36,.28);
+  pointer-events:auto;
+}
+.naru-tut-bubble.hidden{ display:none }
+.naru-tut-bubble.warn{
+  border-color:#f87171;
+  animation:tutNudge .35s ease;
+}
+@keyframes tutNudge{
+  0%,100%{ transform:translateX(-50%) }
+  25%{ transform:translateX(calc(-50% - 7px)) }
+  75%{ transform:translateX(calc(-50% + 7px)) }
+}
+.naru-tut-pic{
+  width:3.1rem;
+  height:3.1rem;
+  border-radius:.45rem;
+  overflow:hidden;
+  border:1.5px solid #fbbf24;
+  flex-shrink:0;
+}
+.naru-tut-pic img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 16%;
+  display:block;
+}
+.naru-tut-body{ flex:1; min-width:0 }
+.naru-tut-tag{
+  display:flex;
+  align-items:center;
+  gap:.45rem;
+  font-size:.72rem;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:#fbbf24;
+  margin-bottom:.12rem;
+}
+.naru-tut-txt{
+  font-family:'Plus Jakarta Sans', var(--ui), sans-serif;
+  font-size:clamp(.82rem, 1.4vw, .96rem);
+  font-weight:600;
+  line-height:1.35;
+  color:#f8fafc;
+}
+
+/* Surbrillance du coup conseillé */
+.tut-highlight{
+  position:relative;
+  box-shadow:
+    0 0 0 2.5px #fde047,
+    0 0 1.4rem rgba(251,191,36,.85) !important;
+  animation:tutGlow 1.15s ease-in-out infinite alternate !important;
+  z-index:18;
+}
+@keyframes tutGlow{
+  from{
+    box-shadow:0 0 0 2px #fbbf24, 0 0 .8rem rgba(251,191,36,.65);
+    filter:brightness(1.03);
+  }
+  to{
+    box-shadow:0 0 0 3.5px #fef08a, 0 0 1.75rem rgba(251,191,36,1);
+    filter:brightness(1.16);
+  }
+}
+
+@media (max-width: 640px){
+  .storyscr{ gap:.5rem }
+  .story-panel-frame{ max-height:46vh }
+  .story-dialogue-box{ grid-template-columns:1fr; gap:.55rem; padding:.7rem .75rem }
+  .story-speaker-pic{ display:none }
+  .story-text-area{ min-height:3.6em }
+  .naru-tut-pic{ width:2.5rem; height:2.5rem }
+}
+
+/* ---------- Carte des Chapitres (Manga Noir, Blanc & Or) ---------- */
+.story-map-board{
+  position:relative;
+  flex:1;
+  min-height:0;
+  width:min(1040px, 100%);
+  margin:0 auto;
+  border-radius:.65rem;
+  overflow:hidden;
+  background:#09090d;
+  border:3px solid #f5f2ea;
+  box-shadow:
+    0 0 0 2px #050508,
+    0 0 0 3px rgba(251,191,36,.52),
+    0 1.4rem 3.5rem rgba(0,0,0,.88);
+}
+.story-map-bg{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center center;
+  filter:contrast(1.08) brightness(.72);
+  transform:scale(1.05);
+}
+.story-map-vignette{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at center, rgba(6,5,10,.15) 25%, rgba(4,3,8,.78) 100%),
+    linear-gradient(180deg, rgba(5,4,9,.45) 0%, transparent 25%, transparent 72%, rgba(5,4,9,.68) 100%);
+  z-index:2;
+}
+.story-map-links{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:3;
+  pointer-events:none;
+}
+.map-link-glow{
+  fill:none;
+  stroke:#fbbf24;
+  stroke-width:5;
+  stroke-linecap:round;
+  stroke-dasharray:12 8;
+  filter:drop-shadow(0 0 6px rgba(251,191,36,.85));
+  animation:mapDash 18s linear infinite;
+}
+.map-link-locked{
+  fill:none;
+  stroke:rgba(248,250,252,.35);
+  stroke-width:3.5;
+  stroke-linecap:round;
+  stroke-dasharray:6 10;
+}
+@keyframes mapDash{
+  from{ stroke-dashoffset:240 }
+  to{ stroke-dashoffset:0 }
+}
+
+.story-map-nodes{
+  position:absolute;
+  inset:0;
+  z-index:4;
+}
+.map-node{
+  position:absolute;
+  transform:translate(-50%, -50%);
+  width:min(14.5rem, 29vw);
+  min-width:10.5rem;
+  padding:.62rem .78rem;
+  border-radius:.55rem;
+  background:linear-gradient(155deg, rgba(16,15,22,.94), rgba(7,7,11,.97));
+  border:2px solid rgba(245,242,234,.78);
+  box-shadow:0 .65rem 1.8rem rgba(0,0,0,.85);
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:.18rem;
+  text-align:left;
+  color:#f8fafc;
+  cursor:pointer;
+  transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.map-node.node-ch1{ left:19%; top:62% }
+.map-node.node-ch2{ left:50%; top:39% }
+.map-node.node-ch3{ left:81%; top:60% }
+.map-node:not(.is-locked):hover{
+  transform:translate(-50%, -54%);
+  border-color:#fde047;
+}
+.map-node.is-selected{
+  border-color:#fbbf24;
+  box-shadow:0 0 0 2px rgba(251,191,36,.45), 0 0 1.6rem rgba(251,191,36,.45), 0 .8rem 2rem rgba(0,0,0,.9);
+}
+.map-node.is-done{
+  border-color:#f59e0b;
+}
+.map-node.is-locked{
+  opacity:.58;
+  cursor:default;
+  border-style:dashed;
+  border-color:rgba(203,213,225,.45);
+}
+.map-node-seal{
+  font-family:var(--kanji);
+  font-size:.82rem;
+  letter-spacing:.14em;
+  color:#fbbf24;
+}
+.map-node-title{
+  font-family:var(--disp);
+  font-size:clamp(.82rem, 1.35vw, .98rem);
+  line-height:1.18;
+  color:#faf5e8;
+}
+.map-node-sub{
+  font-size:.73rem;
+  color:#cbd5e1;
+  font-weight:600;
+}
+.map-node-state{
+  margin-top:.2rem;
+  padding:.12rem .45rem;
+  border-radius:.25rem;
+  font-size:.66rem;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:#fde68a;
+  background:rgba(251,191,36,.15);
+  border:1px solid rgba(251,191,36,.45);
+}
+.map-node.is-done .map-node-state{
+  background:rgba(16,185,129,.18);
+  border-color:rgba(52,211,153,.55);
+  color:#a7f3d0;
+}
+.map-node.is-locked .map-node-state{
+  color:#94a3b8;
+  background:rgba(15,23,42,.7);
+  border-color:rgba(148,163,184,.35);
+}
+
+/* Panneau de détail du chapitre sélectionné */
+.story-map-detail{
+  width:min(1040px, 100%);
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:6.2rem 1fr auto;
+  align-items:center;
+  gap:.9rem;
+  padding:.75rem .95rem;
+  border-radius:.55rem;
+  background:linear-gradient(160deg, rgba(16,15,22,.96), rgba(8,8,12,.98));
+  border:2px solid #f5f2ea;
+  box-shadow:0 0 0 1px rgba(251,191,36,.42), 0 .8rem 2.2rem rgba(0,0,0,.85);
+}
+.map-detail-thumb{
+  width:6.2rem;
+  height:4.3rem;
+  border-radius:.4rem;
+  overflow:hidden;
+  border:1.5px solid rgba(251,191,36,.65);
+  background:#09090d;
+}
+.map-detail-thumb img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+}
+.map-detail-body{ min-width:0 }
+.map-detail-top{
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  flex-wrap:wrap;
+  margin-bottom:.16rem;
+}
+.map-detail-tag{
+  font-size:.72rem;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:#fbbf24;
+}
+.map-detail-reward{
+  font-size:.72rem;
+  font-weight:700;
+  color:#fde68a;
+  padding:.08rem .42rem;
+  border-radius:.25rem;
+  background:rgba(217,119,6,.22);
+  border:1px solid rgba(251,191,36,.42);
+}
+.map-detail-reward:empty{ display:none }
+.map-detail-title{
+  font-family:var(--disp);
+  font-size:clamp(.95rem, 1.7vw, 1.18rem);
+  color:#faf5e8;
+  margin:0 0 .18rem;
+}
+.map-detail-desc{
+  margin:0;
+  font-family:'Plus Jakarta Sans', var(--ui), sans-serif;
+  font-size:clamp(.8rem, 1.35vw, .92rem);
+  line-height:1.4;
+  color:#cbd5e1;
+}
+.map-detail-play{
+  padding:.62rem 1.05rem;
+  white-space:nowrap;
+}
+
+/* ---------- Récompense Imbu à la fin du Chapitre 2 ---------- */
+.story-end-reward{
+  display:flex;
+  align-items:center;
+  gap:.9rem;
+  text-align:left;
+  padding:.7rem .85rem;
+  margin-bottom:1.1rem;
+  border-radius:.55rem;
+  background:rgba(251,191,36,.08);
+  border:1.5px solid rgba(251,191,36,.55);
+}
+.story-end-reward.hidden{ display:none }
+.story-end-card-preview .carte-shell{
+  font-size:9px;
+}
+.story-end-reward-info{
+  display:flex;
+  flex-direction:column;
+  gap:.22rem;
+  min-width:0;
+}
+.story-reward-badge{
+  align-self:flex-start;
+  padding:.1rem .45rem;
+  border-radius:.25rem;
+  font-size:.66rem;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:#fef08a;
+  background:rgba(217,119,6,.36);
+  border:1px solid #fbbf24;
+}
+.story-end-reward-info b{
+  font-family:var(--disp);
+  font-size:1rem;
+  color:#fef08a;
+}
+.story-end-reward-info small{
+  font-size:.78rem;
+  line-height:1.35;
+  color:#e2e8f0;
+}
+.story-btn.hidden{ display:none }
+
+@media (max-width: 720px){
+  .story-map-links{ display:none }
+  .story-map-nodes{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:.65rem;
+    padding:.85rem;
+    height:100%;
+  }
+  .map-node{
+    position:relative;
+    left:auto !important;
+    top:auto !important;
+    transform:none !important;
+    width:100%;
+  }
+  .map-node:not(.is-locked):hover{ transform:translateY(-2px) }
+  .story-map-detail{
+    grid-template-columns:1fr;
+    gap:.6rem;
+    padding:.68rem .75rem;
+  }
+  .map-detail-thumb{ display:none }
+  .map-detail-play{ width:100%; justify-content:center }
+}

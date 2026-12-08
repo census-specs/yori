@@ -8,6 +8,7 @@ import {
 import { spawnBurst } from './particles.js';
 import { openCollection, closeCollection, isCollectionOpen, closeViewer, isViewerOpen } from './cards.js';
 import { openDuel, openScribeChallenge, isDuelOpen, handleDuelEscape } from './duel.js';
+import { openStoryMap, isStoryOpen, closeStory } from './story.js';
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -173,6 +174,7 @@ export function initScreens(){
     b.addEventListener('click', () => {
       initAudio();
       if(b.dataset.action === 'collection'){ openCollection(); return; }
+      if(b.dataset.mode === 'histoire'){ openStoryMap(); return; }
       if(b.dataset.mode === 'duel'){ openDuel(); return; }
       if(b.dataset.mode === 'defi'){ openScribeChallenge(); return; }
       if(b.dataset.mode === 'parametres'){ openSettings(); return; }
@@ -198,6 +200,7 @@ export function initScreens(){
       if(settingsEl.classList.contains('open')) closeSettings();
       else if(isViewerOpen()) closeViewer();
       else if(isCollectionOpen()) closeCollection();
+      else if(isStoryOpen()) closeStory();
       else if(isDuelOpen()) handleDuelEscape();
       else if(soonEl.classList.contains('open')) closeSoon();
       return;

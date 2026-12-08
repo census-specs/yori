@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="cards.css">
 <link rel="stylesheet" href="duel.css">
+<link rel="stylesheet" href="story.css">
 </head>
 <body>
 <div id="stage">
@@ -592,6 +593,159 @@
         <div class="pause-confirm-btns challenge-btns">
           <button type="button" class="pause-act" id="challengeBackBtn">Retour</button>
           <button type="button" class="pause-act primary" id="challengeStartBtn">Lancer le Défi</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== BULLE TUTORIELLE DE NARU (CHAPITRE 1) ====== -->
+    <div id="naruTutorialBubble" class="naru-tut-bubble hidden" role="status" aria-live="polite">
+      <div class="naru-tut-pic">
+        <img src="/src/assets/images/naru_fairy_portrait_1796719905090.jpg" alt="Naru">
+      </div>
+      <div class="naru-tut-body">
+        <div class="naru-tut-tag">
+          <span>Naru · Entraînement</span>
+          <span id="naruTutStep">Étape 1</span>
+        </div>
+        <div class="naru-tut-txt" id="naruTutText"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== ÉCRAN 7 : MODE HISTOIRE (CARTE DES CHAPITRES & DIAPORAMA) ====== -->
+  <section id="scr7" class="screen storyscr gone" aria-label="Mode Histoire">
+
+    <!-- 7A : CARTE DES CHAPITRES (MANGA NOIR, BLANC & OR) -->
+    <div id="storyMapView" class="story-map-view">
+      <header class="story-head">
+        <button type="button" class="col-back" id="storyMapBackBtn" aria-label="Retour au menu">
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="story-title-pill">
+          <span class="story-ch-kanji">物語地図</span>
+          <span class="story-ch-name">Carte des Chapitres</span>
+        </div>
+        <div class="story-progress" id="storyMapImbuStatus">Imbu : Scellé</div>
+      </header>
+
+      <div class="story-map-board">
+        <img class="story-map-bg" src="/src/assets/images/story_ch2_map_1796722818989.jpg" alt="Carte manga des chapitres de YORI">
+        <div class="story-halftone"></div>
+        <div class="story-map-vignette"></div>
+
+        <svg class="story-map-links" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
+          <path id="mapPath12" class="map-link-glow" d="M 190 275 Q 345 145 500 175" />
+          <path id="mapPath23" class="map-link-locked" d="M 500 175 Q 665 190 815 265" />
+        </svg>
+
+        <div class="story-map-nodes" id="storyMapNodes">
+          <button type="button" class="map-node node-ch1 is-selected" data-ch="1">
+            <span class="map-node-seal">第一章</span>
+            <span class="map-node-title">L’Éveil du Pinceau</span>
+            <span class="map-node-sub">Tutoriel · Naru</span>
+            <span class="map-node-state" id="mapStateCh1">Disponible</span>
+          </button>
+
+          <button type="button" class="map-node node-ch2" data-ch="2">
+            <span class="map-node-seal">第二章</span>
+            <span class="map-node-title">Le Gardien des Chiffres</span>
+            <span class="map-node-sub">Duel Libre · Renji</span>
+            <span class="map-node-state" id="mapStateCh2">Nouveau</span>
+          </button>
+
+          <div class="map-node node-ch3 is-locked" aria-disabled="true">
+            <span class="map-node-seal">第三章</span>
+            <span class="map-node-title">Voix vers les Dieux</span>
+            <span class="map-node-sub">Prochainement</span>
+            <span class="map-node-state">Scellé</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="story-map-detail" id="storyMapDetail">
+        <div class="map-detail-thumb">
+          <img id="mapDetailImg" src="/src/assets/images/story_ch1_pact_1796719904441.jpg" alt="Aperçu du chapitre">
+        </div>
+        <div class="map-detail-body">
+          <div class="map-detail-top">
+            <span class="map-detail-tag" id="mapDetailTag">Chapitre 1 · Tutoriel</span>
+            <span class="map-detail-reward" id="mapDetailReward"></span>
+          </div>
+          <h2 class="map-detail-title" id="mapDetailTitle">L’Éveil du Pinceau</h2>
+          <p class="map-detail-desc" id="mapDetailDesc"></p>
+        </div>
+        <button type="button" class="story-btn primary map-detail-play" id="storyMapPlayBtn">
+          <span id="storyMapPlayLbl">Lancer le Chapitre 1</span>
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 7B : LECTEUR DIAPORAMA MANGA -->
+    <div id="storySlidesView" class="story-slides-view hidden">
+      <header class="story-head">
+        <button type="button" class="col-back" id="storyBackBtn" aria-label="Retour à la carte des chapitres">
+          <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="story-title-pill">
+          <span class="story-ch-kanji" id="storyHeaderKanji">物語</span>
+          <span class="story-ch-name" id="storyChapterTitle">Chapitre 1 · L’Éveil du Pinceau</span>
+        </div>
+        <div class="story-progress" id="storyCounter">1 / 8</div>
+      </header>
+
+      <div class="story-stage-wrap">
+        <div class="story-panel-frame" id="storyPanelFrame">
+          <img class="story-panel-img" id="storyPanelImg" src="/src/assets/images/story_ch1_gods_1796719903870.jpg" alt="Planche manga">
+          <div class="story-halftone"></div>
+          <div class="story-vignette"></div>
+          <div class="story-gold-flash" id="storyGoldFlash"></div>
+          <div class="story-scene-tag" id="storySceneTag">Prologue</div>
+        </div>
+      </div>
+
+      <div class="story-dialogue-box" id="storyDialogueBox">
+        <div class="story-auto-bar" id="storyAutoBar"></div>
+        <div class="story-speaker-pic" id="storySpeakerPic"></div>
+        <div class="story-dialogue-body">
+          <div class="story-speaker-row">
+            <span class="story-speaker-name" id="storySpeakerName">Narrateur</span>
+            <span class="story-speaker-role" id="storySpeakerRole">Légende</span>
+          </div>
+          <div class="story-text-area"><span id="storyText"></span><span class="story-cursor" id="storyCursor">▌</span></div>
+          <div class="story-controls">
+            <button type="button" class="story-btn" id="storyAutoBtn">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Auto</span>
+            </button>
+            <button type="button" class="story-btn" id="storySkipBtn">Passer au Duel</button>
+            <button type="button" class="story-btn primary" id="storyNextBtn">
+              <span id="storyNextLabel">Suivant</span>
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="story-end-overlay" id="storyEndOverlay" aria-hidden="true">
+        <div class="story-end-card">
+          <div class="story-end-kanji" id="storyEndKanji">第一章</div>
+          <h2 class="story-end-title" id="storyEndTitle">Chapitre 1 Accompli</h2>
+          <p class="story-end-sub" id="storyEndSub"></p>
+          <div class="story-end-reward hidden" id="storyEndRewardBox">
+            <div class="story-end-card-preview" id="storyEndCardPreview"></div>
+            <div class="story-end-reward-info">
+              <span class="story-reward-badge">Carte Sacrée Débloquée</span>
+              <b>Imbu, Sceau Divin</b>
+              <small>Ajoutée automatiquement à votre Deck (Duel &amp; Défi) et révélée dans la Collection.</small>
+            </div>
+          </div>
+          <div class="story-end-actions">
+            <button type="button" class="story-btn" id="storyReplayBtn">Rejouer</button>
+            <button type="button" class="story-btn primary hidden" id="storyNextChBtn">Chapitre 2</button>
+            <button type="button" class="story-btn primary" id="storyEndMapBtn">Carte des Chapitres</button>
+            <button type="button" class="story-btn" id="storyEndMenuBtn">Menu principal</button>
+          </div>
         </div>
       </div>
     </div>

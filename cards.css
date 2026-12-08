@@ -180,3 +180,84 @@
 .cv-hint{position:absolute;bottom:calc(4vmin + env(safe-area-inset-bottom));left:0;right:0;text-align:center;
   font:600 clamp(9px,2.4vmin,12px) var(--ui);letter-spacing:.32em;text-indent:.32em;
   color:rgba(255,215,160,.45);text-transform:uppercase;animation:softBlink 2.6s ease-in-out infinite}
+
+/* ---------- Sceau Sacré Imbu & Carte Scellée ---------- */
+.has-art-img .c-art{
+  position:relative;
+  padding:.18em;
+  background:#09090d;
+  border-color:rgba(251,191,36,.62);
+}
+.c-art-img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:.38em;
+  display:block;
+  filter:contrast(1.06) brightness(1.02);
+}
+.has-art-img .c-tag{
+  position:absolute;
+  bottom:.25em;
+  left:50%;
+  transform:translateX(-50%);
+  margin:0;
+  padding:.08em .42em;
+  border-radius:.25em;
+  background:rgba(5,4,9,.86);
+  border:1px solid rgba(251,191,36,.5);
+  color:#fde68a;
+  white-space:nowrap;
+  font-size:.46em;
+}
+
+.imbu-sealed .c-face{
+  border-color:rgba(251,191,36,.42);
+  background:linear-gradient(145deg, #121118 0%, #09090d 100%);
+  box-shadow:0 .35em 1.2em rgba(0,0,0,.85), inset 0 0 .9em rgba(251,191,36,.12);
+}
+.imbu-sealed .c-cost{
+  background:radial-gradient(circle at 30% 30%, #475569, #1e293b 65%, #09090d 100%);
+  border-color:rgba(251,191,36,.55);
+  color:#fde68a;
+}
+.imbu-sealed .c-affdot{
+  background:#1c1917;
+  border-color:rgba(251,191,36,.55);
+  color:#fbbf24;
+}
+.imbu-sealed .c-name{ color:rgba(253,230,138,.78) }
+.c-art-sealed{
+  position:relative;
+  background:radial-gradient(circle at center, rgba(251,191,36,.08) 0%, rgba(4,4,8,.92) 85%);
+  border-color:rgba(251,191,36,.28);
+}
+.c-sealed-wm{
+  position:absolute;
+  font-family:var(--kanji);
+  font-size:2.9em;
+  color:rgba(251,191,36,.12);
+  pointer-events:none;
+}
+.c-sealed-lock{
+  position:relative;
+  width:2.1em;
+  height:2.1em;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  color:#fbbf24;
+  background:rgba(15,14,20,.92);
+  border:1px solid rgba(251,191,36,.55);
+  box-shadow:0 0 .9em rgba(251,191,36,.22);
+}
+.c-sealed-lock .svg-ic{ width:1.15em; height:1.15em }
+.imbu-sealed .c-tag{
+  position:relative;
+  color:rgba(253,230,138,.75);
+  margin-top:.32em;
+}
+.imbu-sealed .c-effet{
+  color:rgba(226,232,240,.72);
+  font-size:.52em;
+}

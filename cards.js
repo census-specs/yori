@@ -1,9 +1,10 @@
 /* ============================================================
-   cards.js — Données des 62 cartes, Collection & visionneuse
+   cards.js — Données des 63 cartes, Collection & visionneuse
    Pierre Valdeze × Google AI Studio
    ============================================================ */
 import { tap, whoosh, playMusicScene } from './audio.js';
 import { svgIcon } from './icons.js';
+import { isImbuUnlocked, onProgressChange } from './progression.js';
 
 const $ = s => document.querySelector(s);
 
@@ -314,6 +315,13 @@ export const CARTES = [
     description:'Les pièges tissent un voile impénétrable autour des alliés.',
     anecdote:"Dans les arts du ninjutsu et du théâtre d’ombres japonais, maîtriser le terrain (域) permet de rendre toute frappe directe caduque." },
 
+  { id:'s-imbu', symbole:'印符', famille:'kanji', nom:'Imbu, Sceau Divin', categorie:'evenement', rarete:'legendaire',
+    affinite:'strategie', cout:4, atk:null, def:null, lockedUntilCh2:true,
+    artImg:'/src/assets/images/imbu_sacred_seal_1796722821007.jpg',
+    effet:{ type:'voix_des_dieux', txt:'Voix des Dieux : +800 PV, +400 ATK/DEF permanents à vos monstres alliés et piochez 1 carte.' },
+    description:"Talisman sacré permettant au Scribe d'adresser sa parole aux Dieux.",
+    anecdote:"Confié par Renji au Pavillon du Boulier après votre victoire au Chapitre 2, le Sceau Imbu (印符) relie l’encre mortelle au souffle des Dieux pour briser les lois de l’arène." },
+
   /* ==================== LETTRES GRECQUES (10) ==================== */
   { id:'gAL', symbole:'α', famille:'grec', nom:"L'Alpha", categorie:'monstre', rarete:'commune',
     affinite:'vitesse', cout:1, atk:550, def:450, effet:null,
@@ -397,10 +405,44 @@ export function getCardById(id){
 }
 
 /* ---------- fabrication du DOM d'une carte ---------- */
-export function buildCarte(c){
+export function buildCarte(c, opts = {}){
   const shell = document.createElement('div');
   const rare = c.rarete || 'commune';
-  shell.className = `carte-shell aff-${c.affinite} rar-${rare}`;
+  const sealed = Boolean(opts.sealed);
+
+  if(sealed){
+    shell.className = 'carte-shell aff-strategie rar-legendaire imbu-sealed';
+    shell.innerHTML = `
+      <div class="carte fam-kanji cat-evenement">
+        <div class="c-face c-recto">
+          <div class="c-top">
+            <span class="c-cost"><b>?</b></span>
+            <span class="c-rar" title="Carte Sacrée Scellée">${svgIcon('star')}</span>
+            <span class="c-affdot" title="Sceau Scellé">${svgIcon('power')}</span>
+          </div>
+          <div class="c-name">Sceau Scellé</div>
+          <div class="c-art c-art-sealed">
+            <span class="c-sealed-wm">印符</span>
+            <span class="c-sealed-lock">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+            <span class="c-tag">Chapitre 2 requis</span>
+          </div>
+          <div class="c-effet">Terminez le Chapitre 2 du Mode Histoire pour révéler cette carte sacrée.</div>
+        </div>
+        <div class="c-face c-verso">
+          <div class="c-v-top"><span class="c-v-sym">印符</span><span class="c-v-name">Sceau Scellé</span></div>
+          <div class="c-v-sub">Carte Sacrée ・ Chapitre 2</div>
+          <div class="c-v-fx"><b>Épreuve :</b> Affrontez et battez Renji dans le Chapitre 2 du Mode Histoire.</div>
+          <div class="c-v-label">${svgIcon('power')} <span>Mystère</span> ${svgIcon('power')}</div>
+          <p class="c-v-text">Un talisman d’encre et d’or capable de porter la voix d’un mortel jusqu’au trône des Dieux. Son nom véritable reste scellé jusqu’à votre victoire face au Gardien des Chiffres.</p>
+          <div class="c-v-foot">YORI ・ 封印</div>
+        </div>
+      </div>`;
+    return shell;
+  }
+
+  shell.className = `carte-shell aff-${c.affinite} rar-${rare}${c.artImg ? ' has-art-img' : ''}`;
   const bas = c.categorie === 'monstre'
     ? `<div class="c-stats"><span class="c-atk">${svgIcon('atk')}<b>${c.atk}</b></span><span class="c-def">${svgIcon('def')}<b>${c.def}</b></span></div>`
     : `<div class="c-effet">${c.effet.txt}</div>`;
@@ -410,6 +452,9 @@ export function buildCarte(c){
   const versoFx = c.effet
     ? `<div class="c-v-fx"><b>Pouvoir :</b> ${c.effet.txt}</div>`
     : `<div class="c-v-fx muted">Carte classique — ${svgIcon('atk')} ${c.atk} / ${svgIcon('def')} ${c.def}</div>`;
+  const artInner = c.artImg
+    ? `<img class="c-art-img" src="${c.artImg}" alt="${c.nom}"><span class="c-tag">${c.symbole} · Sceau Sacré</span>`
+    : `<span class="c-sym${c.symbole.length>=2?' multi':''}">${c.symbole}</span><span class="c-tag">${FAMILLES[c.famille]}</span>${monFx}`;
 
   shell.innerHTML = `
     <div class="carte fam-${c.famille} cat-${c.categorie}">
@@ -421,9 +466,7 @@ export function buildCarte(c){
         </div>
         <div class="c-name${c.nom.length>15?' long':''}">${c.nom}</div>
         <div class="c-art">
-          <span class="c-sym${c.symbole.length>=2?' multi':''}">${c.symbole}</span>
-          <span class="c-tag">${FAMILLES[c.famille]}</span>
-          ${monFx}
+          ${artInner}
         </div>
         ${bas}
       </div>
@@ -442,17 +485,35 @@ export function buildCarte(c){
 /* ---------- écran Collection ---------- */
 let carteVue = null;   // élément .carte actuellement dans la visionneuse
 
-export function initCollection(){
+export function renderCollectionGrid(){
   const grid = $('#colGrid');
+  if(!grid) return;
+  grid.innerHTML = '';
+  const imbuOpen = isImbuUnlocked();
+  let revealed = 0;
+
   CARTES.forEach((c, i) => {
+    const sealed = Boolean(c.lockedUntilCh2 && !imbuOpen);
+    if(!sealed) revealed++;
     const cell = document.createElement('div');
     cell.className = 'col-cell';
     cell.style.setProperty('--i', Math.min(i, 16));
-    cell.appendChild(buildCarte(c));
-    cell.addEventListener('click', () => openViewer(c.id));
+    cell.appendChild(buildCarte(c, { sealed }));
+    cell.addEventListener('click', () => openViewer(c.id, sealed));
     grid.appendChild(cell);
   });
-  $('#colCount').textContent = `${CARTES.length} cartes`;
+
+  const countEl = $('#colCount');
+  if(countEl){
+    countEl.textContent = imbuOpen
+      ? `${CARTES.length} cartes`
+      : `${revealed} / ${CARTES.length} révélées`;
+  }
+}
+
+export function initCollection(){
+  renderCollectionGrid();
+  onProgressChange(() => renderCollectionGrid());
   $('#colBack').addEventListener('click', closeCollection);
   $('#cvClose').addEventListener('click', closeViewer);
   $('#cvStage').addEventListener('click', () => {
@@ -461,6 +522,7 @@ export function initCollection(){
 }
 
 export function openCollection(){
+  renderCollectionGrid();
   const s = $('#scr5');
   s.classList.remove('gone'); s.classList.add('live');
   whoosh(.08); tap();
@@ -475,12 +537,12 @@ export function closeCollection(){
 export function isCollectionOpen(){ return !$('#scr5').classList.contains('gone'); }
 
 /* ---------- visionneuse plein écran ---------- */
-function openViewer(id){
+function openViewer(id, sealed = false){
   const c = getCardById(id);
   if(!c) return;
   const stage = $('#cvStage');
   stage.innerHTML = '';
-  const shell = buildCarte(c);
+  const shell = buildCarte(c, { sealed });
   stage.appendChild(shell);
   carteVue = shell.querySelector('.carte');
   $('#cardView').classList.add('open');

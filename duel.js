@@ -11,6 +11,11 @@ import {
 import { svgIcon, SVG_PORTRAITS } from './icons.js';
 import { STARTER_DECK_IDS, OPPONENTS, getOpponentById } from './opponents.js';
 import { spawnArenaImpact, spawnShockwave, spawnSlashTrail, syncArenaFxSize } from './particles.js';
+import { isImbuUnlocked } from './progression.js';
+
+function getPlayerDeckIds(){
+  return isImbuUnlocked() ? ['s-imbu', ...STARTER_DECK_IDS] : STARTER_DECK_IDS;
+}
 
 const $ = s => document.querySelector(s);
 
@@ -59,9 +64,114 @@ const G = {
   pendingConfirmAction: null,
   fieldSeal: null, // { card, ownerSide }
   challenge: { active: false, round: 0, roster: [], playerHp: PV_JOUEUR },
+  tutorial: { active: false, step: 0, onWin: null, onAbort: null },
+  storyDuel: { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null },
   player: null,
   enemy: null
 };
+
+const NARU_TUTORIAL_OPP = {
+  id: 'naru',
+  nom: 'Naru',
+  kanji: '妖',
+  titre: 'Fée du Pinceau',
+  specialite: 'Entraînement · Maîtrise des Règles',
+  difficulte: 'Tutoriel',
+  aiStyle: 'tutorial',
+  isBoss: false,
+  portraitType: 'image',
+  portrait: '/src/assets/images/naru_fairy_portrait_1796719905090.jpg',
+  accent: '#fbbf24',
+  quote: 'Chaque trait d’encre obéit à une loi précise.',
+  deck: ['rIV', 'lV', 'n3', 'k-tsuki']
+};
+
+const TUT_PLAYER_HAND = ['k-hi', 'lB', 'rVII', 'gAL'];
+const TUT_PLAYER_DECK = [
+  'rV', 'k-honoo',   // Tour 5
+  'n1', 'gLAM',      // Tour 4
+  'rI', 'lW',        // Tour 3
+  'n2', 'gRHO',      // Tour 2
+  'lA', 'k-koori'    // Tour 1
+];
+
+const TUTORIAL_STEPS = [
+  { kind: 'draw', pickId: 'k-koori', msg: "Bienvenue dans l’arène ! Choisis 氷 Le Givre Éternel en surbrillance pour l’ajouter à ta main." },
+  { kind: 'hand_summon', cardId: 'k-hi', posture: 'atk', msg: "Tu disposes de 3 Encres. Touche 火 L’Étincelle (coût 1) puis invoque-le en ATTAQUE !" },
+  { kind: 'hand_summon', cardId: 'lB', posture: 'def', msg: "Bien ! Protège tes 8000 PV en invoquant B Le Pilier (coût 1) en DÉFENSE." },
+  { kind: 'end_turn', msg: "Au tout premier tour du match, l’attaque est interdite. Clique sur FIN TOUR pour gagner +2 Encres !" },
+  { kind: 'draw', pickId: 'gRHO', msg: "Tour 2 ! Choisis le Sceau de Terrain Ρ Vortex Véloce pour préparer ton combo." },
+  { kind: 'hand_spell', cardId: 'rVII', msg: "Triangle : la Force (Rouge) bat la Stratégie (Vert) ×1.5 ! Lance VII Le Sceau de Rome (+400 ATK Force)." },
+  { kind: 'target_ally', cardId: 'k-hi', msg: "Touche maintenant 火 L’Étincelle sur ton terrain pour le monter à 1100 ATK !" },
+  { kind: 'enter_combat', msg: "Passe maintenant en mode COMBAT pour lancer ton premier assaut !" },
+  { kind: 'attack', attCardId: 'k-hi', targetSide: 'enemy', targetSlot: 0, msg: "Sélectionne 火 L’Étincelle puis frappe 3 La Triade (1100 × 1.5 = 1650 ATK) !" },
+  { kind: 'end_turn', msg: "Magnifique critique ×1.5 (-750 PV) ! Garde tes 2 Encres et clique sur FIN TOUR." },
+  { kind: 'draw', pickId: 'lW', msg: "Tour 3 ! Choisis W La Double Lame : ce monstre préparera ton Ascension !" },
+  { kind: 'hand_terrain', cardId: 'gRHO', msg: "Active Ρ Vortex Véloce (3 Encres) : tes monstres Vitesse coûtent -1 Encre et gagnent +250 ATK !" },
+  { kind: 'hand_summon', cardId: 'gAL', posture: 'def', msg: "Invoque α L’Alpha (1 Encre) en DÉFENSE pour préparer un sacrifice d’Ascension." },
+  { kind: 'end_turn', msg: "Parfait ! Clique sur FIN TOUR : observe comment un monstre en Défense protège tes PV." },
+  { kind: 'draw', pickId: 'gLAM', msg: "Tour 4 ! Choisis la magie λ La Longueur d’Onde pour le coup final." },
+  { kind: 'hand_ascension', cardId: 'lW', msg: "Voici l’ASCENSION ! Touche W La Double Lame puis « Ascension par Sacrifice » (1 Encre grâce au Vortex !) pour sacrifier α L’Alpha." },
+  { kind: 'enter_combat', msg: "2900 ATK et Double Frappe ! Passe en mode COMBAT pour attaquer deux fois !" },
+  { kind: 'attack', attCardId: 'lW', targetSide: 'enemy', targetSlot: 0, msg: "1re frappe : sélectionne W La Double Lame et détruis V L’Aile Victorieuse !" },
+  { kind: 'attack', attCardId: 'lW', targetSide: 'direct', msg: "2e frappe ! Sélectionne encore W La Double Lame puis attaque Naru directement (-2900 PV) !" },
+  { kind: 'end_turn', msg: "Il ne reste plus que 2800 PV à Naru ! Clique sur FIN TOUR pour préparer l’assaut final." },
+  { kind: 'draw', pickAny: true, pickId: 'k-honoo', msg: "Tour 5 ! Prends une dernière carte au choix : la victoire est à portée !" },
+  { kind: 'hand_spell', cardId: 'gLAM', msg: "Lance λ La Longueur d’Onde (2 Encres) sur W La Double Lame pour la monter à 3300 ATK avec Double Frappe !" },
+  { kind: 'enter_combat', msg: "Passe en mode COMBAT pour porter les deux dernières frappes !" },
+  { kind: 'attack', attCardId: 'lW', targetSide: 'enemy', targetSlot: 0, msg: "1re frappe : sélectionne W La Double Lame et brise IV La Garde de Quatre (1600 DEF) !" },
+  { kind: 'attack', attCardId: 'lW', targetSide: 'direct', msg: "Coup de grâce ! Sélectionne W La Double Lame puis frappe Naru directement pour gagner !" }
+];
+
+function getTutStep(){
+  if(!G.tutorial.active) return null;
+  return TUTORIAL_STEPS[G.tutorial.step] || null;
+}
+
+function setTutBubbleMsg(text, warn = false){
+  const bub = $('#naruTutorialBubble');
+  const txt = $('#naruTutText');
+  const st = $('#naruTutStep');
+  if(!bub || !txt) return;
+  bub.classList.remove('hidden', 'warn');
+  if(st){
+    st.textContent = G.activeSide === 'enemy'
+      ? 'Tour de Naru'
+      : `Étape ${Math.min(G.tutorial.step + 1, TUTORIAL_STEPS.length)} / ${TUTORIAL_STEPS.length}`;
+  }
+  txt.textContent = text;
+  if(warn){
+    void bub.offsetWidth;
+    bub.classList.add('warn');
+  }
+}
+
+function syncTutorialUi(){
+  const bub = $('#naruTutorialBubble');
+  if(!bub) return;
+  if(!G.tutorial.active || G.phase === 'GAME_OVER' || G.inLobby){
+    bub.classList.add('hidden');
+    return;
+  }
+  if(G.activeSide === 'player'){
+    const s = getTutStep();
+    if(s) setTutBubbleMsg(s.msg, false);
+  }
+}
+
+function nudgeTutorial(customMsg){
+  const s = getTutStep();
+  const base = s ? s.msg : '';
+  setTutBubbleMsg(customMsg || `Suis d’abord le conseil en surbrillance : ${base}`, true);
+  tap();
+}
+
+function advanceTutorialStep(){
+  if(!G.tutorial.active) return;
+  G.tutorial.step += 1;
+  syncTutorialUi();
+  renderAll();
+}
 
 /* ---------- Compteur PV animé & traînée rouge ---------- */
 const hpShown = { player: PV_JOUEUR, enemy: PV_JOUEUR };
@@ -163,13 +273,14 @@ function syncSideHpVisual(sideKey, rawHp){
   }
 }
 
-function makeSideState(nom, deckIds){
+function makeSideState(nom, deckIds, skipShuffle = false){
+  const cards = deckIds.map(createCardInstance);
   return {
     nom,
     hp: PV_JOUEUR,
     ink: INK_START,
     nextTurnBonusInk: 0,
-    deck: shuffle(deckIds.map(createCardInstance)),
+    deck: skipShuffle ? cards : shuffle(cards),
     hand: [],
     front: [null, null, null, null],
     back: [null, null, null, null],
@@ -518,8 +629,13 @@ function showLobby(){
   G.targetMode = null;
   G.selectedAttackerSlot = null;
   G.fieldSeal = null;
+  G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
   resetHpVisuals();
   closeAllDuelModals();
+  const badge = $('#lobbyDeckBadge');
+  if(badge){
+    badge.textContent = isImbuUnlocked() ? 'Deck · 21 cartes (Imbu inclus)' : 'Deck · 20 cartes';
+  }
   $('#arenaBoard').classList.add('hidden');
   $('#duelLobby').classList.remove('hidden');
   playMusicScene('lobby');
@@ -654,6 +770,19 @@ function renderRow(sel, arr, sideKey, isBack){
       slot.classList.add(isAttackOrHarmTarget() ? 'attack-target' : 'targetable');
     }
 
+    const tut = getTutStep();
+    if(tut && G.activeSide === 'player' && !isBack){
+      if(tut.kind === 'target_ally' && sideKey === 'player' && inst?.id === tut.cardId && G.targetMode?.kind === 'spell_ally_monster'){
+        slot.classList.add('tut-highlight');
+      } else if(tut.kind === 'attack' && G.phase === 'COMBAT'){
+        if(G.selectedAttackerSlot === null && sideKey === 'player' && inst?.id === tut.attCardId){
+          slot.classList.add('tut-highlight');
+        } else if(G.selectedAttackerSlot !== null && tut.targetSide === 'enemy' && sideKey === 'enemy' && idx === tut.targetSlot && inst){
+          slot.classList.add('tut-highlight');
+        }
+      }
+    }
+
     row.appendChild(slot);
   });
 }
@@ -713,6 +842,10 @@ function renderHand(){
     const affordable = effCost <= G.player.ink;
     shell.classList.toggle('playable', canAct && affordable);
     shell.classList.toggle('unplayable', !affordable);
+    const tut = getTutStep();
+    if(tut && G.activeSide === 'player' && G.phase === 'MAIN' && !G.targetMode && tut.cardId === inst.id){
+      shell.classList.add('tut-highlight');
+    }
     shell.addEventListener('click', () => onHandCardClick(idx));
     ph.appendChild(shell);
   });
@@ -751,7 +884,8 @@ function renderHud(){
   $('#playerGyCount').textContent = G.player.graveyard.length;
 
   const canDirect = G.phase === 'COMBAT' && G.selectedAttackerSlot !== null && G.enemy.front.every(m => m === null);
-  $('#enemyTargetZone').classList.toggle('direct-target', canDirect);
+  const ez = $('#enemyTargetZone');
+  ez.classList.toggle('direct-target', canDirect);
 
   $('#turnNum').textContent = 'TOUR ' + G.turn;
   $('#turnDot').classList.toggle('enemy', G.activeSide === 'enemy');
@@ -782,6 +916,12 @@ function renderHud(){
     endBtn.disabled = true;
     endBtn.textContent = G.activeSide === 'enemy' ? 'TOUR ADV...' : 'FIN TOUR';
   }
+
+  const tut = getTutStep();
+  combatBtn?.classList.toggle('tut-highlight', Boolean(tut && G.activeSide === 'player' && G.phase === 'MAIN' && tut.kind === 'enter_combat'));
+  endBtn?.classList.toggle('tut-highlight', Boolean(tut && G.activeSide === 'player' && tut.kind === 'end_turn'));
+  ez?.classList.toggle('tut-highlight', Boolean(tut && canDirect && tut.kind === 'attack' && tut.targetSide === 'direct'));
+  syncTutorialUi();
 
   /* Synergies typographiques des deux camps */
   [['enemy', '#enemySynergies'], ['player', '#playerSynergies']].forEach(([sk, sel]) => {
@@ -874,6 +1014,10 @@ function startMatchWithOpponent(oppId, opts = {}){
   if(!opts.keepChallenge){
     G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
   }
+  if(!opts.keepStoryDuel){
+    G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
+  }
+  G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
   G.opponent = getOpponentById(oppId);
   G.inLobby = false;
   duelGen++;
@@ -884,7 +1028,7 @@ function startMatchWithOpponent(oppId, opts = {}){
   G.fieldSeal = null;
 
   const startHp = G.challenge.active ? Math.max(1, G.challenge.playerHp) : PV_JOUEUR;
-  G.player = makeSideState('Vous (Scribe)', STARTER_DECK_IDS);
+  G.player = makeSideState('Vous (Scribe)', getPlayerDeckIds());
   G.player.hp = startHp;
   G.enemy = makeSideState(G.opponent.nom, G.opponent.deck);
   if(G.challenge.active && G.challenge.round > 0){
@@ -902,11 +1046,11 @@ function startMatchWithOpponent(oppId, opts = {}){
 
   $('#pauseOppSub').textContent = G.challenge.active
     ? `Défi du Scribe (${G.challenge.round + 1}/3) — ${G.opponent.nom}`
-    : `Duel en cours — ${G.opponent.nom}`;
+    : (G.storyDuel.active ? (G.storyDuel.pauseSub || `Mode Histoire — ${G.opponent.nom}`) : `Duel en cours — ${G.opponent.nom}`);
   renderAll();
   setBanner(G.challenge.active
     ? `Défi du Scribe (${G.challenge.round + 1}/3) — Shifumi contre ${G.opponent.nom}…`
-    : `Shifumi d’ouverture contre ${G.opponent.nom}…`);
+    : (G.storyDuel.active ? `Mode Histoire — Shifumi contre ${G.opponent.nom}…` : `Shifumi d’ouverture contre ${G.opponent.nom}…`));
   openShifumi();
   whoosh(.08);
   playMusicScene(G.opponent.isBoss ? 'boss' : 'duel');
@@ -1148,11 +1292,15 @@ function openDrawChoice(){
   const c2 = G.player.deck.pop();
   const pair = $('#drawPair');
   pair.innerHTML = '';
+  const tut = getTutStep();
 
   [ [c1, c2], [c2, c1] ].forEach(([picked, returned]) => {
     const wrap = document.createElement('button');
     wrap.type = 'button';
     wrap.className = 'draw-pick';
+    if(tut?.kind === 'draw' && picked.id === tut.pickId){
+      wrap.classList.add('tut-highlight');
+    }
     wrap.appendChild(buildCarte(picked));
     const lbl = document.createElement('span');
     lbl.className = 'draw-pick-label';
@@ -1160,11 +1308,20 @@ function openDrawChoice(){
     wrap.appendChild(lbl);
 
     wrap.addEventListener('click', () => {
+      if(tut?.kind === 'draw' && !tut.pickAny && picked.id !== tut.pickId){
+        nudgeTutorial(`Choisis la carte en surbrillance (${getCardById(tut.pickId)?.nom}) pour cette leçon !`);
+        return;
+      }
       G.player.hand.push(picked);
-      G.player.deck.push(returned);
-      G.player.deck = shuffle(G.player.deck);
+      if(G.tutorial.active){
+        G.player.deck.unshift(returned);
+      } else {
+        G.player.deck.push(returned);
+        G.player.deck = shuffle(G.player.deck);
+      }
       closeOverlay('#drawChoiceOverlay');
       cardSummon();
+      if(G.tutorial.active) advanceTutorialStep();
       enterPlayerMainPhase(
         G.firstTurnMatch
           ? `1er tour : invoquez ou posez un piège (pas d’attaque ce tour-ci).`
@@ -1186,6 +1343,11 @@ function enterPlayerMainPhase(msg){
 
 function enterCombatPhase(){
   if(G.phase !== 'MAIN' || G.activeSide !== 'player') return;
+  const tut = getTutStep();
+  if(tut && tut.kind !== 'enter_combat'){
+    nudgeTutorial();
+    return;
+  }
   if(!hasAnyReadyAttacker('player')){
     setBanner(G.firstTurnMatch
       ? 'Au tout premier tour, aucune attaque n’est autorisée.'
@@ -1195,6 +1357,7 @@ function enterCombatPhase(){
   G.targetMode = null;
   G.selectedAttackerSlot = null;
   G.phase = 'COMBAT';
+  if(tut?.kind === 'enter_combat') G.tutorial.step += 1;
   renderAll();
   setBanner('Mode Combat — Touchez un monstre prêt pour attaquer !');
   tap();
@@ -1202,6 +1365,11 @@ function enterCombatPhase(){
 
 async function endPlayerTurn(){
   if(G.busyCombat || G.activeSide !== 'player' || (G.phase !== 'MAIN' && G.phase !== 'COMBAT')) return;
+  const tut = getTutStep();
+  if(tut && tut.kind !== 'end_turn'){
+    nudgeTutorial();
+    return;
+  }
   const gen = duelGen;
   G.busyCombat = true;
   G.targetMode = null;
@@ -1215,6 +1383,7 @@ async function endPlayerTurn(){
     G.busyCombat = false;
   }
   if(gen !== duelGen || G.phase === 'GAME_OVER') return;
+  if(tut?.kind === 'end_turn') G.tutorial.step += 1;
   G.player.ink = Math.min(ANCRE_MAX, G.player.ink + INK_GAIN);
   startEnemyTurn();
 }
@@ -1224,6 +1393,14 @@ function onHandCardClick(handIdx){
   if(G.busyCombat || G.activeSide !== 'player' || G.phase !== 'MAIN' || G.targetMode) return;
   const inst = G.player.hand[handIdx];
   if(!inst) return;
+  const tut = getTutStep();
+  if(tut){
+    const expectsHand = ['hand_summon', 'hand_spell', 'hand_terrain', 'hand_ascension'].includes(tut.kind);
+    if(!expectsHand || inst.id !== tut.cardId){
+      nudgeTutorial();
+      return;
+    }
+  }
   const effCost = getEffectiveCost('player', inst);
   const canAfford = effCost <= G.player.ink;
 
@@ -1240,13 +1417,17 @@ function onHandCardClick(handIdx){
   if(inst.categorie === 'monstre'){
     const hasFront = G.player.front.some(s => s === null);
     const atkBtn = mkActionBtn(`${svgIcon('atk')}<span>Invoquer en Attaque (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, 'primary', !canAfford || !hasFront, () => {
+      if(tut && !(tut.kind === 'hand_summon' && tut.posture === 'atk')){ nudgeTutorial(); return; }
       closeOverlay('#cardActionOverlay');
       beginSummonTarget(handIdx, 'atk');
     });
     const defBtn = mkActionBtn(`${svgIcon('def')}<span>Invoquer en Défense (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, '', !canAfford || !hasFront, () => {
+      if(tut && !(tut.kind === 'hand_summon' && tut.posture === 'def')){ nudgeTutorial(); return; }
       closeOverlay('#cardActionOverlay');
       beginSummonTarget(handIdx, 'def');
     });
+    if(tut?.kind === 'hand_summon' && tut.posture === 'atk') atkBtn.classList.add('tut-highlight');
+    if(tut?.kind === 'hand_summon' && tut.posture === 'def') defBtn.classList.add('tut-highlight');
     btns.appendChild(atkBtn);
     btns.appendChild(defBtn);
 
@@ -1254,18 +1435,23 @@ function onHandCardClick(handIdx){
       const ascCost = getAscensionCost('player', inst);
       const hasSacrifice = G.player.front.some(m => m !== null);
       const canAscend = ascCost <= G.player.ink && hasSacrifice;
-      btns.appendChild(mkActionBtn(`${svgIcon('ascension')}<span>Ascension par Sacrifice (${ascCost} Encre${ascCost > 1 ? 's' : ''}, +300/+300)</span>`, '', !canAscend, () => {
+      const ascBtn = mkActionBtn(`${svgIcon('ascension')}<span>Ascension par Sacrifice (${ascCost} Encre${ascCost > 1 ? 's' : ''}, +300/+300)</span>`, '', !canAscend, () => {
+        if(tut && tut.kind !== 'hand_ascension'){ nudgeTutorial(); return; }
         closeOverlay('#cardActionOverlay');
         beginAscensionTarget(handIdx);
-      }));
+      });
+      if(tut?.kind === 'hand_ascension') ascBtn.classList.add('tut-highlight');
+      btns.appendChild(ascBtn);
     }
   } else if(inst.categorie === 'terrain'){
     const hasBack = G.player.back.some(s => s === null);
-    btns.appendChild(mkActionBtn(`${svgIcon('terrain')}<span>Activer le Sceau de Terrain (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, 'primary', !canAfford, () => {
+    const terBtn = mkActionBtn(`${svgIcon('terrain')}<span>Activer le Sceau de Terrain (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, 'primary', !canAfford, () => {
       closeOverlay('#cardActionOverlay');
       castSpellFromHand(handIdx);
-    }));
-    btns.appendChild(mkActionBtn(`${svgIcon('trap')}<span>Poser face cachée (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, '', !canAfford || !hasBack, () => {
+    });
+    if(tut?.kind === 'hand_terrain') terBtn.classList.add('tut-highlight');
+    btns.appendChild(terBtn);
+    btns.appendChild(mkActionBtn(`${svgIcon('trap')}<span>Poser face cachée (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, '', !canAfford || !hasBack || Boolean(tut), () => {
       closeOverlay('#cardActionOverlay');
       beginSetBackTarget(handIdx);
     }));
@@ -1278,9 +1464,10 @@ function onHandCardClick(handIdx){
         closeOverlay('#cardActionOverlay');
         castSpellFromHand(handIdx);
       });
+      if(tut?.kind === 'hand_spell') castBtn.classList.add('tut-highlight');
       btns.appendChild(castBtn);
     }
-    const setBtn = mkActionBtn(`${svgIcon('trap')}<span>Poser face cachée (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, isTrapOnly ? 'primary' : '', !canAfford || !hasBack, () => {
+    const setBtn = mkActionBtn(`${svgIcon('trap')}<span>Poser face cachée (${effCost} Encre${effCost > 1 ? 's' : ''})</span>`, isTrapOnly ? 'primary' : '', !canAfford || !hasBack || Boolean(tut), () => {
       closeOverlay('#cardActionOverlay');
       beginSetBackTarget(handIdx);
     });
@@ -1373,6 +1560,9 @@ async function summonMonster(sideKey, handIdx, slotIdx, posture){
 
   await resolveOnSummonEffect(sideKey, slotIdx, inst);
   checkGameOver();
+  if(G.tutorial.active && sideKey === 'player' && getTutStep()?.kind === 'hand_summon' && G.phase !== 'GAME_OVER'){
+    advanceTutorialStep();
+  }
 }
 
 async function summonWithAscension(sideKey, handIdx, sacSlotIdx, posture = 'atk'){
@@ -1420,6 +1610,9 @@ async function summonWithAscension(sideKey, handIdx, sacSlotIdx, posture = 'atk'
 
   await resolveOnSummonEffect(sideKey, sacSlotIdx, inst);
   checkGameOver();
+  if(G.tutorial.active && sideKey === 'player' && getTutStep()?.kind === 'hand_ascension' && G.phase !== 'GAME_OVER'){
+    advanceTutorialStep();
+  }
 }
 
 function activateTerrainSeal(sideKey, inst){
@@ -1473,6 +1666,11 @@ function onFrontSlotClick(sideKey, idx){
   }
 
   if(G.targetMode && isSlotValidTarget(sideKey, false, idx, inst)){
+    const tut = getTutStep();
+    if(tut?.kind === 'target_ally' && inst?.id !== tut.cardId){
+      nudgeTutorial();
+      return;
+    }
     const mode = G.targetMode;
     G.targetMode = null;
     applyTargetedSpellEffect(mode, sideKey, idx);
@@ -1480,7 +1678,12 @@ function onFrontSlotClick(sideKey, idx){
   }
 
   if(G.activeSide === 'player' && G.phase === 'COMBAT'){
+    const tut = getTutStep();
     if(sideKey === 'player' && inst){
+      if(tut && (tut.kind !== 'attack' || inst.id !== tut.attCardId)){
+        nudgeTutorial();
+        return;
+      }
       if(!isMonsterReadyToAttack(inst)){
         setBanner(inst.statuses?.entrave > 0
           ? `${inst.nom} est Entravé et ne peut pas attaquer ce tour.`
@@ -1505,6 +1708,10 @@ function onFrontSlotClick(sideKey, idx){
     }
 
     if(sideKey === 'enemy' && inst && G.selectedAttackerSlot !== null){
+      if(tut && (tut.kind !== 'attack' || tut.targetSide !== 'enemy' || idx !== tut.targetSlot)){
+        nudgeTutorial();
+        return;
+      }
       const attSlot = G.selectedAttackerSlot;
       G.selectedAttackerSlot = null;
       executeAttack('player', attSlot, 'enemy', idx);
@@ -1669,6 +1876,9 @@ async function executeSpellEffect(sideKey, inst){
 
   if(inst.categorie === 'terrain'){
     activateTerrainSeal(sideKey, inst);
+    if(G.tutorial.active && sideKey === 'player' && getTutStep()?.kind === 'hand_terrain'){
+      advanceTutorialStep();
+    }
     return;
   }
 
@@ -1682,6 +1892,9 @@ async function executeSpellEffect(sideKey, inst){
         return;
       }
       G.targetMode = { kind:'spell_ally_monster', card:inst, sideKey, reqAff };
+      if(G.tutorial.active && getTutStep()?.kind === 'hand_spell'){
+        G.tutorial.step += 1;
+      }
       renderAll();
       setBanner(`${inst.nom} — Touchez le monstre allié à renforcer.`, false);
       return;
@@ -1771,6 +1984,29 @@ async function executeSpellEffect(sideKey, inst){
       await Promise.all(targets.map(([sk, bi]) => destroySlotWithFx(sk, bi, gen, '#f87171')));
       if(gen !== duelGen) return;
     }
+  } else if(t === 'voix_des_dieux'){
+    const prev = side.hp;
+    side.hp = Math.min(PV_JOUEUR, side.hp + 800);
+    const gained = side.hp - prev;
+    let boosted = 0;
+    side.front.forEach((m, i) => {
+      if(!m) return;
+      m.currentAtk += 400;
+      m.currentDef += 400;
+      boosted++;
+      const el = getSlotEl(sideKey, 'front', i);
+      spawnShockwave(el, '#fbbf24', 76);
+      spawnArenaImpact(el, '#fbbf24', 24);
+      spawnFloatingPopup(el, '+400/+400', 'dmg-popup heal');
+    });
+    const drawnCard = side.deck.length ? side.deck.pop() : null;
+    if(drawnCard) side.hand.push(drawnCard);
+    const targetEl = getAvatarTargetEl(sideKey);
+    spawnShockwave(targetEl, '#fbbf24', 88);
+    spawnArenaImpact(targetEl, '#fbbf24', 36);
+    spawnFloatingPopup(targetEl, 'VOIX DES DIEUX !', 'crit-callout crit');
+    ascensionBoom();
+    setBanner(`${inst.nom} résonne ! +${gained} PV, ${boosted ? '+400 ATK/DEF aux alliés' : 'bénédiction divine'}${drawnCard ? ' et +1 carte piochée' : ''}.`);
   }
 
   renderAll();
@@ -1901,6 +2137,12 @@ async function applyTargetedSpellEffect(mode, targetSideKey, idx){
 
   renderAll();
   checkGameOver();
+  if(G.tutorial.active && mode.sideKey === 'player' && G.phase !== 'GAME_OVER'){
+    const tk = getTutStep()?.kind;
+    if(tk === 'target_ally' || tk === 'hand_spell'){
+      advanceTutorialStep();
+    }
+  }
 }
 
 async function resolveOnSummonEffect(sideKey, slotIdx, inst){
@@ -2282,9 +2524,67 @@ async function executeAttack(attSideKey, attSlot, defSideKey, defSlot /* null = 
       if(!(await waitPaused(360, gen))) return;
     }
     checkGameOver();
+    if(G.tutorial.active && attSideKey === 'player' && G.phase !== 'GAME_OVER' && getTutStep()?.kind === 'attack'){
+      advanceTutorialStep();
+    }
   } finally {
     G.busyCombat = false;
   }
+}
+
+async function runTutorialEnemyTurn(gen){
+  setTutBubbleMsg('Naru prépare son coup…', false);
+  if(!(await waitPaused(720, gen))) return;
+
+  if(G.turn === 1){
+    const hIdx = G.enemy.hand.findIndex(c => c.id === 'n3');
+    if(hIdx !== -1){
+      setTutBubbleMsg("À moi ! J’invoque 3 La Triade (Stratégie, 900 ATK) en Attaque. Observe son icône verte !", false);
+      await summonMonster('enemy', hIdx, 0, 'atk');
+      if(gen !== duelGen) return;
+      if(!(await waitPaused(1100, gen))) return;
+    }
+  } else if(G.turn === 2){
+    const hIdx = G.enemy.hand.findIndex(c => c.id === 'lV');
+    if(hIdx !== -1){
+      setTutBubbleMsg("À mon tour ! La Vitesse (Bleu) bat la Force (Rouge) ×1.5 : voici V L’Aile Victorieuse !", false);
+      await summonMonster('enemy', hIdx, 0, 'atk');
+      if(gen !== duelGen) return;
+      if(!(await waitPaused(850, gen))) return;
+      const khiSlot = G.player.front.findIndex(m => m && m.id === 'k-hi');
+      if(khiSlot !== -1){
+        await executeAttack('enemy', 0, 'player', khiSlot);
+        if(gen !== duelGen) return;
+      }
+      setTutBubbleMsg("Tu as vu l’impact sur ta jauge 8000 PV ! Heureusement B Le Pilier en Défense protège tes points de vie.", false);
+      if(!(await waitPaused(1100, gen))) return;
+    }
+  } else if(G.turn === 3){
+    setTutBubbleMsg("Mon V L’Aile Victorieuse attaque B Le Pilier en Défense : ton bouclier absorbe le choc, 0 PV perdus !", false);
+    if(!(await waitPaused(850, gen))) return;
+    const lbSlot = G.player.front.findIndex(m => m && m.id === 'lB');
+    if(lbSlot !== -1){
+      await executeAttack('enemy', 0, 'player', lbSlot);
+      if(gen !== duelGen) return;
+    }
+    if(!(await waitPaused(950, gen))) return;
+  } else if(G.turn === 4){
+    const hIdx = G.enemy.hand.findIndex(c => c.id === 'rIV');
+    if(hIdx !== -1){
+      setTutBubbleMsg("Il ne me reste plus que 2800 PV… J’érige IV La Garde de Quatre (1600 DEF) en Défense pour résister !", false);
+      await summonMonster('enemy', hIdx, 0, 'def');
+      if(gen !== duelGen) return;
+      if(!(await waitPaused(1050, gen))) return;
+    }
+  }
+
+  if(G.phase === 'GAME_OVER') return;
+  await processEndOfTurnEffects('enemy', gen);
+  if(gen !== duelGen || G.phase === 'GAME_OVER') return;
+  G.firstTurnMatch = false;
+  G.enemy.ink = Math.min(ANCRE_MAX, G.enemy.ink + INK_GAIN);
+  G.turn += 1;
+  startPlayerTurn();
 }
 
 /* ---------- Intelligence Artificielle ---------- */
@@ -2312,6 +2612,10 @@ async function startEnemyTurn(){
   }
 
   renderAll();
+  if(G.tutorial.active){
+    await runTutorialEnemyTurn(gen);
+    return;
+  }
   setBanner(`${G.opponent.nom} réfléchit…`);
   if(!(await waitPaused(650, gen))) return;
 
@@ -2624,7 +2928,23 @@ function endDuel(win, title, desc){
   const lobbyBtn = $('#resultLobby');
   const menuTxt = $('#resultMenuTxt');
 
-  if(G.challenge.active){
+  if(G.tutorial.active){
+    if(lobbyBtn) lobbyBtn.classList.add('hidden');
+    $('#resultKanji').textContent = win ? '勝利' : '敗北';
+    $('#resultTitle').textContent = win ? 'Entraînement Réussi !' : title;
+    $('#resultDesc').textContent = win
+      ? 'Tu as vaincu Naru et maîtrisé l’Encre, le Triangle, les Sceaux et l’Ascension.'
+      : desc;
+    if(restartSpan) restartSpan.textContent = win ? 'Poursuivre l’Histoire' : 'Recommencer l’entraînement';
+    if(menuTxt) menuTxt.textContent = 'Menu principal';
+  } else if(G.storyDuel.active){
+    if(lobbyBtn) lobbyBtn.classList.add('hidden');
+    $('#resultKanji').textContent = win ? '勝利' : '敗北';
+    $('#resultTitle').textContent = win ? (G.storyDuel.winTitle || title) : title;
+    $('#resultDesc').textContent = win ? (G.storyDuel.winDesc || desc) : desc;
+    if(restartSpan) restartSpan.textContent = win ? (G.storyDuel.winBtnLabel || 'Poursuivre l’Histoire') : 'Réessayer le Duel';
+    if(menuTxt) menuTxt.textContent = 'Carte des Chapitres';
+  } else if(G.challenge.active){
     G.challenge.playerHp = Math.max(0, G.player?.hp ?? G.challenge.playerHp);
     if(lobbyBtn) lobbyBtn.classList.add('hidden');
     if(win && G.challenge.round < 2){
@@ -2657,6 +2977,7 @@ function endDuel(win, title, desc){
     if(menuTxt) menuTxt.textContent = 'Menu principal';
   }
 
+  syncTutorialUi();
   openOverlay('#duelResultOverlay');
   fanfare(win);
 }
@@ -2669,7 +2990,9 @@ const CONFIRM_ACTIONS = {
     okLabel: 'Recommencer',
     danger: false,
     run: () => {
-      if(G.challenge.active) openScribeChallenge();
+      if(G.tutorial.active) openStoryTutorialDuel(G.tutorial.onWin, G.tutorial.onAbort);
+      else if(G.storyDuel.active) openStoryFreeDuel(G.storyDuel.oppId, G.storyDuel, G.storyDuel.onWin, G.storyDuel.onAbort);
+      else if(G.challenge.active) openScribeChallenge();
       else startMatchWithOpponent(G.opponent.id);
     }
   },
@@ -2812,6 +3135,10 @@ export function initDuel(){
   $('#combatModeBtn').addEventListener('click', enterCombatPhase);
   $('#endTurn').addEventListener('click', endPlayerTurn);
   $('#cancelTargetBtn').addEventListener('click', () => {
+    if(G.tutorial.active && getTutStep()?.kind === 'target_ally'){
+      nudgeTutorial();
+      return;
+    }
     G.targetMode = null;
     G.selectedAttackerSlot = null;
     renderAll();
@@ -2823,6 +3150,11 @@ export function initDuel(){
   /* Attaque directe sur avatar adverse */
   $('#enemyTargetZone').addEventListener('click', () => {
     if(!G.busyCombat && G.phase === 'COMBAT' && G.selectedAttackerSlot !== null && G.enemy.front.every(m => m === null)){
+      const tut = getTutStep();
+      if(tut && (tut.kind !== 'attack' || tut.targetSide !== 'direct')){
+        nudgeTutorial();
+        return;
+      }
       const attSlot = G.selectedAttackerSlot;
       G.selectedAttackerSlot = null;
       executeAttack('player', attSlot, 'enemy', null);
@@ -2863,7 +3195,28 @@ export function initDuel(){
   /* Résultat */
   $('#resultRestart').addEventListener('click', () => {
     closeOverlay('#duelResultOverlay');
-    if(G.challenge.active){
+    if(G.tutorial.active){
+      const wonTut = G.enemy && G.enemy.hp <= 0;
+      const cbWin = G.tutorial.onWin;
+      const cbAbort = G.tutorial.onAbort;
+      if(wonTut && cbWin){
+        closeDuel(true);
+        cbWin();
+      } else {
+        openStoryTutorialDuel(cbWin, cbAbort);
+      }
+    } else if(G.storyDuel.active){
+      const wonStory = G.enemy && G.enemy.hp <= 0;
+      const cbWin = G.storyDuel.onWin;
+      const cbAbort = G.storyDuel.onAbort;
+      const meta = { ...G.storyDuel };
+      if(wonStory && cbWin){
+        closeDuel(true);
+        cbWin();
+      } else {
+        openStoryFreeDuel(meta.oppId, meta, cbWin, cbAbort);
+      }
+    } else if(G.challenge.active){
       const wonLast = G.enemy && G.enemy.hp <= 0;
       if(wonLast && G.challenge.round < 2){
         G.challenge.round += 1;
@@ -2887,6 +3240,8 @@ export function initDuel(){
 }
 
 export function openDuel(){
+  G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
+  G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
   G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
   showLobby();
   const s = $('#scr6');
@@ -2896,6 +3251,8 @@ export function openDuel(){
 
 export function openScribeChallenge(){
   duelGen++;
+  G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
+  G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
   G.inLobby = false;
   G.busyCombat = false;
   G.paused = false;
@@ -2921,17 +3278,89 @@ export function openScribeChallenge(){
   playMusicScene('lobby');
 }
 
-export function closeDuel(){
+export function openStoryFreeDuel(oppId, meta = {}, onWin, onAbort){
   duelGen++;
+  G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+  G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
+  G.storyDuel = {
+    active: true,
+    oppId,
+    pauseSub: meta.pauseSub || '',
+    winTitle: meta.winTitle || '',
+    winDesc: meta.winDesc || '',
+    winBtnLabel: meta.winBtnLabel || '',
+    onWin: typeof onWin === 'function' ? onWin : null,
+    onAbort: typeof onAbort === 'function' ? onAbort : null
+  };
+  const s = $('#scr6');
+  s.classList.remove('gone'); s.classList.add('live');
+  startMatchWithOpponent(oppId, { keepStoryDuel: true });
+}
+
+export function openStoryTutorialDuel(onWin, onAbort){
+  duelGen++;
+  G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+  G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
+  G.tutorial = {
+    active: true,
+    step: 0,
+    onWin: typeof onWin === 'function' ? onWin : null,
+    onAbort: typeof onAbort === 'function' ? onAbort : null
+  };
+  G.opponent = NARU_TUTORIAL_OPP;
+  G.inLobby = false;
+  G.busyCombat = false;
+  G.paused = false;
+  G.targetMode = null;
+  G.selectedAttackerSlot = null;
+  G.fieldSeal = null;
+
+  G.player = makeSideState('Yori (Scribe)', TUT_PLAYER_DECK, true);
+  G.player.hand = TUT_PLAYER_HAND.map(createCardInstance);
+  G.enemy = makeSideState(NARU_TUTORIAL_OPP.nom, [], true);
+  G.enemy.hand = NARU_TUTORIAL_OPP.deck.map(createCardInstance);
+
+  G.turn = 1;
+  G.activeSide = 'player';
+  G.firstTurnMatch = true;
+  G.shifumiAnimating = false;
+  G.phase = 'DRAW_CHOICE';
+
+  closeAllDuelModals();
+  $('#duelLobby').classList.add('hidden');
+  $('#arenaBoard').classList.remove('hidden');
+  const s = $('#scr6');
+  s.classList.remove('gone'); s.classList.add('live');
+  syncArenaFxSize();
+  resetHpVisuals(PV_JOUEUR);
+
+  $('#pauseOppSub').textContent = 'Chapitre 1 — Entraînement contre Naru';
+  renderAll();
+  openDrawChoice();
+  whoosh(.08);
+  playMusicScene('duel');
+}
+
+export function closeDuel(suppressMenuMusic = false){
+  duelGen++;
+  const abortCb = G.tutorial.active
+    ? G.tutorial.onAbort
+    : (G.storyDuel.active ? G.storyDuel.onAbort : null);
   G.busyCombat = false;
   G.paused = false;
   G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+  G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
+  G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
+  $('#naruTutorialBubble')?.classList.add('hidden');
   resetHpVisuals();
   closeAllDuelModals();
   const s = $('#scr6');
   s.classList.add('gone'); s.classList.remove('live');
   tap();
-  playMusicScene('menu');
+  if(!suppressMenuMusic){
+    if(abortCb) abortCb();
+    else playMusicScene('menu');
+  }
 }
 
 export function isDuelOpen(){ return !$('#scr6').classList.contains('gone'); }

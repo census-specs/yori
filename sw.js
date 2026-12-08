@@ -1,7 +1,7 @@
 /* ============================================================
    sw.js — Service Worker Hors-ligne pour YORI v1
    ============================================================ */
-const CORE_CACHE = 'yori-v1.3-core';
+const CORE_CACHE = 'yori-v1.5-core';
 const FONT_CACHE = 'yori-v1-fonts';
 
 const PRECACHE_URLS = [
@@ -10,10 +10,13 @@ const PRECACHE_URLS = [
   '/style.css',
   '/cards.css',
   '/duel.css',
+  '/story.css',
   '/main.js',
   '/screens.js',
   '/cards.js',
   '/duel.js',
+  '/story.js',
+  '/progression.js',
   '/opponents.js',
   '/icons.js',
   '/audio.js',
@@ -35,7 +38,18 @@ const PRECACHE_URLS = [
   '/src/assets/images/portrait_kage_1796637812688.jpg',
   '/src/assets/images/portrait_kenji_1796637813355.jpg',
   '/src/assets/images/portrait_hypatie_1796637813796.jpg',
-  '/src/assets/images/portrait_yori_1796637812433.jpg'
+  '/src/assets/images/portrait_yori_1796637812433.jpg',
+  '/src/assets/images/story_ch1_gods_1796719903870.jpg',
+  '/src/assets/images/story_ch1_discovery_1796719904360.jpg',
+  '/src/assets/images/story_ch1_chaos_1796719904276.jpg',
+  '/src/assets/images/story_ch1_naru_1796719904472.jpg',
+  '/src/assets/images/story_ch1_pact_1796719904441.jpg',
+  '/src/assets/images/naru_fairy_portrait_1796719905090.jpg',
+  '/src/assets/images/story_ch2_map_1796722818989.jpg',
+  '/src/assets/images/story_ch2_temple_1796722820204.jpg',
+  '/src/assets/images/story_ch2_duel_1796722820485.jpg',
+  '/src/assets/images/story_ch2_imbu_1796722821036.jpg',
+  '/src/assets/images/imbu_sacred_seal_1796722821007.jpg'
 ];
 
 self.addEventListener('install', event => {
