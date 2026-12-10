@@ -1,7 +1,7 @@
 /* ============================================================
-   sw.js — Service Worker Hors-ligne pour YORI v1
+   sw.js — Service Worker pour YORI v1
    ============================================================ */
-const CORE_CACHE = 'yori-v1.10-core';
+const CORE_CACHE = 'yori-v1.17-core';
 const FONT_CACHE = 'yori-v1-fonts';
 
 const PRECACHE_URLS = [
@@ -24,6 +24,22 @@ const PRECACHE_URLS = [
   '/pwa.js',
   '/manifest.webmanifest',
   '/src/assets/audio/tracks.json',
+  '/src/assets/audio/sfx/tick.mp3',
+  '/src/assets/audio/sfx/tap.mp3',
+  '/src/assets/audio/sfx/whoosh.mp3',
+  '/src/assets/audio/sfx/bell.mp3',
+  '/src/assets/audio/sfx/summon.mp3',
+  '/src/assets/audio/sfx/ascension.mp3',
+  '/src/assets/audio/sfx/burn.mp3',
+  '/src/assets/audio/sfx/ice.mp3',
+  '/src/assets/audio/sfx/seal.mp3',
+  '/src/assets/audio/sfx/regen.mp3',
+  '/src/assets/audio/sfx/hit.mp3',
+  '/src/assets/audio/sfx/crit.mp3',
+  '/src/assets/audio/sfx/shifumi_beat.mp3',
+  '/src/assets/audio/sfx/shifumi_final.mp3',
+  '/src/assets/audio/sfx/destroy.mp3',
+  '/src/assets/audio/sfx/shuffle.mp3',
   '/icon.svg',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
@@ -110,18 +126,33 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Same-origin assets: cache-first with background revalidation
+  // Same-origin assets: network-first for code/styles/data, cache-first for static media
   if(url.origin === self.location.origin){
+    const isMedia = /\.(?:png|jpe?g|webp|svg|ico|woff2?|mp3|wav|ogg|m4a|webm)$/i.test(url.pathname);
+    if(isMedia){
+      event.respondWith(
+        caches.open(CORE_CACHE).then(cache =>
+          cache.match(request).then(cached => {
+            const networkFetch = fetch(request).then(res => {
+              if(res && res.ok) cache.put(request, res.clone());
+              return res;
+            }).catch(() => cached);
+            return cached || networkFetch;
+          })
+        )
+      );
+      return;
+    }
     event.respondWith(
-      caches.open(CORE_CACHE).then(cache =>
-        cache.match(request).then(cached => {
-          const networkFetch = fetch(request).then(res => {
-            if(res && res.ok) cache.put(request, res.clone());
-            return res;
-          }).catch(() => cached);
-          return cached || networkFetch;
+      fetch(request)
+        .then(res => {
+          if(res && res.ok){
+            const copy = res.clone();
+            caches.open(CORE_CACHE).then(cache => cache.put(request, copy)).catch(() => {});
+          }
+          return res;
         })
-      )
+        .catch(() => caches.match(request))
     );
   }
 });

@@ -1,5 +1,5 @@
 /* ============================================================
-   pwa.js — Enregistrement Service Worker, Installation & Mode Hors-ligne
+   pwa.js — Enregistrement Service Worker & Installation PWA
    ============================================================ */
 let deferredPrompt = null;
 
@@ -13,12 +13,6 @@ function isIosSafari(){
   const isWebkit = /WebKit/i.test(ua);
   const isCriOS = /CriOS|FxiOS|EdgiOS/i.test(ua);
   return isIos && isWebkit && !isCriOS;
-}
-
-function updateOfflineBadge(){
-  const badge = document.querySelector('#offlineBadge');
-  if(!badge) return;
-  badge.classList.toggle('hidden', navigator.onLine);
 }
 
 function updateInstallVisibility(){
@@ -38,8 +32,17 @@ export function initPWA(){
   const iosClose = document.querySelector('#pwaIosClose');
 
   if('serviceWorker' in navigator){
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if(!hadController || swReloaded) return;
+      swReloaded = true;
+      window.location.reload();
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js')
+        .then(reg => reg.update().catch(() => {}))
+        .catch(() => {});
     });
   }
 
@@ -81,9 +84,5 @@ export function initPWA(){
     if(e.target === iosModal) closeIosModal();
   });
 
-  window.addEventListener('online', updateOfflineBadge);
-  window.addEventListener('offline', updateOfflineBadge);
-
-  updateOfflineBadge();
   updateInstallVisibility();
 }

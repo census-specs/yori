@@ -12,7 +12,10 @@ import { initPWA } from './pwa.js';
 // déblocage de l'audio au premier geste + blocage du scroll mobile
 document.addEventListener('pointerdown', initAudio, { once:true });
 document.addEventListener('touchmove', e => {
-  if(!e.target.closest || !e.target.closest('.col-grid, .c-v-text, .gy-grid, .inspector-toast')) e.preventDefault();
+  const el = e.target instanceof Element ? e.target : e.target?.parentElement;
+  if(!el || !el.closest('.col-grid, .col-filters, .c-v-text, .gy-grid, .inspector-toast, .db-catalog, .db-deck-strip')){
+    e.preventDefault();
+  }
 }, { passive:false });
 
 initParticles();

@@ -3,17 +3,23 @@
    budget d'encre, Shifumi rythmé, arène pleine largeur, FX)
    Pierre Valdeze × Google AI Studio
    ============================================================ */
-import { tap, whoosh, bell, cardSummon, cardDestroy, hitImpact, fanfare, shifumiBeat, playMusicScene, ascensionBoom, statusApply } from './audio.js';
+import { tap, whoosh, bell, cardSummon, cardShuffle, cardDestroy, hitImpact, fanfare, shifumiBeat, playMusicScene, ascensionBoom, statusApply } from './audio.js';
 import {
   CARTES, AFFINITES, FAMILLES, RARETES, CATS, PV_JOUEUR, ANCRE_MAX,
   MULT_FORT, MULT_FAIBLE, getCardById, buildCarte
 } from './cards.js';
 import { svgIcon, SVG_PORTRAITS } from './icons.js';
 import { STARTER_DECK_IDS, OPPONENTS, getOpponentById } from './opponents.js';
-import { spawnArenaImpact, spawnShockwave, spawnSlashTrail, syncArenaFxSize } from './particles.js';
+import {
+  spawnArenaImpact, spawnShockwave, spawnSlashTrail,
+  spawnSummonSeal, spawnAscensionConvergence, spawnAscensionPillar, spawnFinisherSlash,
+  syncArenaFxSize
+} from './particles.js';
 import {
   DECK_MIN_CARDS, DECK_MAX_CARDS, DECK_INK_LIMIT, DECK_MAX_COPIES,
-  getCustomDeckIds, saveCustomDeckIds, isImbuUnlocked, onProgressChange
+  getDeckSlotsState, setActiveDeckSlot, saveDeckSlot, renameDeckSlot,
+  getSurvivalBestStreak, saveSurvivalBestStreak,
+  isImbuUnlocked, onProgressChange
 } from './progression.js';
 
 function getDefaultDeckIds(){
@@ -49,22 +55,358 @@ function validateDeckIds(ids){
   return [...ids];
 }
 
+function getActiveDeckInfo(){
+  const state = getDeckSlotsState();
+  const slot = state.slots[state.activeSlot] || { name: `Deck ${state.activeSlot + 1}`, ids: null };
+  const valid = validateDeckIds(slot.ids);
+  return {
+    activeSlot: state.activeSlot,
+    slotName: slot.name,
+    slots: state.slots,
+    ids: valid || getDefaultDeckIds()
+  };
+}
+
 function getPlayerDeckIds(){
-  const custom = getCustomDeckIds();
-  const valid = validateDeckIds(custom);
-  return valid || getDefaultDeckIds();
+  return getActiveDeckInfo().ids;
+}
+
+const DUEL_DECK_MODE_KEY = 'yori_duel_deck_mode_v1';
+const DUEL_SPECIAL_ID_KEY = 'yori_duel_special_v1';
+
+export const SPECIAL_DECKS = [
+  {
+    id: 'crimson',
+    name: 'Brasier & Ascensions',
+    kanji: '炎',
+    tagline: 'Force brute, brûlures et Dragon Céleste',
+    getIds: () => [
+      'k-hi', 'k-hi', 'rI', 'lB', 'n5', 'rVII', 'rVII',
+      'n7', 'rX', 'k-eniki', 'k-eniki', 'k-en',
+      'lY', 'k-honoo', 'k-honoo', 'gDEL', 'rD',
+      'n108', 'k-ryu', 'gOM'
+    ]
+  },
+  {
+    id: 'storm',
+    name: 'Lame & Mirage',
+    kanji: '風',
+    tagline: 'Vitesse, doubles frappes, givre et sceaux',
+    getIds: () => [
+      'lA', 'lA', 'gAL', 'lK', 'k-tsuki', 'gTH', 'lJ', 'k-koori', 'gLAM', 'gLAM',
+      'lV', 'lV', 'k-kaze', 'k-kaze', 'gRHO',
+      'lZ', 'lW', 'lW', 'gGAM', 'nINF'
+    ]
+  },
+  {
+    id: 'arcane',
+    name: 'Sceaux & Alchimie',
+    kanji: 'Φ',
+    tagline: 'Nombre d’Or (−1 Encre), magies et contrôle',
+    getIds: () => [
+      'gMU', 'rIV', 'gBET', 'gBET', 'n0', 'k-kage', 'lQ', 'k-kokoro',
+      'nE', 'gSIG', 'k-en', 'gPI', 'rLXX', 'k-kageiki',
+      'rXX', 'lX', 'gGAM', 'n42', 'gPHI', 'nINF'
+    ]
+  },
+  {
+    id: 'pantheon',
+    name: 'Panthéon Encre & Or',
+    kanji: '龍',
+    tagline: 'Concentration de cartes Rares, Épiques et Légendaires',
+    getIds: () => [
+      'k-hi', 'lA', 'gBET', isImbuUnlocked() ? 's-imbu' : 'n3', 'n0', 'k-kage', 'gLAM', 'k-koori',
+      'n7', 'k-kaze', 'lX', 'lY', 'rLXX',
+      'n42', 'lW', 'k-honoo', 'gPHI', 'nINF', 'k-ryu', 'rM'
+    ]
+  }
+];
+
+function loadSavedDuelDeckMode(){
+  try{
+    const v = localStorage.getItem(DUEL_DECK_MODE_KEY);
+    return (v === 'random' || v === 'special') ? v : 'main';
+  } catch(_){
+    return 'main';
+  }
+}
+
+function loadSavedSpecialId(){
+  try{
+    const v = localStorage.getItem(DUEL_SPECIAL_ID_KEY);
+    return SPECIAL_DECKS.some(d => d.id === v) ? v : 'pantheon';
+  } catch(_){
+    return 'pantheon';
+  }
+}
+
+function saveDuelDeckPrefs(){
+  try{
+    localStorage.setItem(DUEL_DECK_MODE_KEY, duelDeckState.mode);
+    localStorage.setItem(DUEL_SPECIAL_ID_KEY, duelDeckState.specialId);
+  } catch(_){}
+}
+
+const RARITY_RANDOM_WEIGHT = {
+  commune: 1,
+  rare: 2.6,
+  epique: 4.1,
+  legendaire: 5.4
+};
+
+function pickWeightedCard(pool, counts, rng = Math.random){
+  const eligible = pool.filter(c => (counts[c.id] || 0) < getMaxCopiesForCard(c));
+  if(!eligible.length) return null;
+  let totalWeight = 0;
+  const weights = eligible.map(c => {
+    const rarW = RARITY_RANDOM_WEIGHT[c.rarete] || 1;
+    const fxW = c.effet ? 1.65 : 1;
+    const copyPenalty = (counts[c.id] || 0) > 0 ? 0.52 : 1;
+    const w = rarW * fxW * copyPenalty;
+    totalWeight += w;
+    return w;
+  });
+  let roll = rng() * totalWeight;
+  for(let i = 0; i < eligible.length; i++){
+    roll -= weights[i];
+    if(roll <= 0) return eligible[i];
+  }
+  return eligible[eligible.length - 1];
+}
+
+export function generateRandomDuelDeck(rng = Math.random){
+  const imbuOpen = isImbuUnlocked();
+  const pool = CARTES.filter(c => !c.lockedUntilCh2 || imbuOpen);
+  const earlyMonsters = pool.filter(c => c.categorie === 'monstre' && c.cout <= 2);
+  const midHighMonsters = pool.filter(c => c.categorie === 'monstre' && c.cout >= 3);
+  const supportPool = pool.filter(c => c.categorie !== 'monstre');
+
+  const picked = [];
+  const counts = {};
+  let terrainCount = 0;
+
+  const pushCard = card => {
+    if(!card) return false;
+    if((counts[card.id] || 0) >= getMaxCopiesForCard(card)) return false;
+    if(card.categorie === 'terrain' && terrainCount >= 2) return false;
+    picked.push(card);
+    counts[card.id] = (counts[card.id] || 0) + 1;
+    if(card.categorie === 'terrain') terrainCount++;
+    return true;
+  };
+
+  for(let i = 0; i < 7; i++){
+    pushCard(pickWeightedCard(earlyMonsters, counts, rng));
+  }
+  for(let i = 0; i < 7; i++){
+    pushCard(pickWeightedCard(midHighMonsters, counts, rng));
+  }
+  for(let i = 0; i < 6; i++){
+    const filteredSupport = terrainCount >= 2
+      ? supportPool.filter(c => c.categorie !== 'terrain')
+      : supportPool;
+    pushCard(pickWeightedCard(filteredSupport, counts, rng));
+  }
+  while(picked.length < DECK_MAX_CARDS){
+    const fallback = terrainCount >= 2 ? pool.filter(c => c.categorie !== 'terrain') : pool;
+    if(!pushCard(pickWeightedCard(fallback, counts, rng))) break;
+  }
+
+  // Garantir au moins 7 cartes Rares / Épiques / Légendaires pour valoriser le tirage
+  const isSpecialRarity = c => c.rarete !== 'commune';
+  let raresPlus = picked.filter(isSpecialRarity).length;
+  const rareHighPool = pool.filter(c => isSpecialRarity(c) && (c.categorie === 'monstre' ? c.cout >= 3 : true));
+  for(let idx = 0; idx < picked.length && raresPlus < 7; idx++){
+    const cur = picked[idx];
+    if(isSpecialRarity(cur) || (cur.categorie === 'monstre' && cur.cout <= 2)) continue;
+    const candidatePool = rareHighPool.filter(c =>
+      c.categorie === cur.categorie &&
+      (c.categorie !== 'terrain' || terrainCount < 2) &&
+      (counts[c.id] || 0) < getMaxCopiesForCard(c)
+    );
+    const replacement = pickWeightedCard(candidatePool, counts, rng);
+    if(replacement){
+      counts[cur.id] = Math.max(0, (counts[cur.id] || 1) - 1);
+      picked[idx] = replacement;
+      counts[replacement.id] = (counts[replacement.id] || 0) + 1;
+      if(replacement.categorie === 'terrain') terrainCount++;
+      raresPlus++;
+    }
+  }
+
+  return picked.map(c => c.id);
+}
+
+const duelDeckState = {
+  mode: loadSavedDuelDeckMode(),
+  specialId: loadSavedSpecialId(),
+  randomIds: null
+};
+
+function getSpecialDeckById(id){
+  return SPECIAL_DECKS.find(d => d.id === id) || SPECIAL_DECKS[SPECIAL_DECKS.length - 1];
+}
+
+function summarizeDeckStats(ids){
+  let rare = 0;
+  let epique = 0;
+  let legendaire = 0;
+  let ink = 0;
+  for(const id of ids){
+    const c = getCardById(id);
+    if(!c) continue;
+    ink += c.cout;
+    if(c.rarete === 'rare') rare++;
+    else if(c.rarete === 'epique') epique++;
+    else if(c.rarete === 'legendaire') legendaire++;
+  }
+  return {
+    total: ids.length,
+    ink,
+    rare,
+    epique,
+    legendaire,
+    raresPlus: rare + epique + legendaire
+  };
+}
+
+function ensureRandomDeckIds(){
+  if(!Array.isArray(duelDeckState.randomIds) || duelDeckState.randomIds.length < DECK_MIN_CARDS){
+    duelDeckState.randomIds = generateRandomDuelDeck();
+  }
+  return duelDeckState.randomIds;
+}
+
+function getSelectedDuelDeckInfo(){
+  if(duelDeckState.mode === 'random'){
+    const ids = ensureRandomDeckIds();
+    const stats = summarizeDeckStats(ids);
+    return {
+      mode: 'random',
+      kanji: '乱',
+      title: 'Deck Aléatoire',
+      shortLabel: `Aléatoire (${stats.raresPlus} Rares+)`,
+      metaText: `${stats.total} cartes · ${stats.raresPlus} Rares+ · ${stats.legendaire} Lég.`,
+      ids: [...ids],
+      stats
+    };
+  }
+  if(duelDeckState.mode === 'special'){
+    const spec = getSpecialDeckById(duelDeckState.specialId);
+    const ids = spec.getIds();
+    const stats = summarizeDeckStats(ids);
+    return {
+      mode: 'special',
+      special: spec,
+      kanji: spec.kanji,
+      title: spec.name,
+      shortLabel: spec.name,
+      metaText: `${stats.total} cartes · ${stats.raresPlus} Rares+ · ${spec.tagline}`,
+      ids,
+      stats
+    };
+  }
+  const main = getActiveDeckInfo();
+  const stats = summarizeDeckStats(main.ids);
+  return {
+    mode: 'main',
+    kanji: '札',
+    title: main.slotName,
+    shortLabel: `Mon Deck (${main.slotName})`,
+    metaText: `${main.slotName} · ${stats.total} cartes · ${stats.ink}/${DECK_INK_LIMIT} Encre`,
+    ids: [...main.ids],
+    stats
+  };
+}
+
+function rerollRandomDeck(withSound = true){
+  duelDeckState.randomIds = generateRandomDuelDeck();
+  if(duelDeckState.mode !== 'random'){
+    duelDeckState.mode = 'random';
+    saveDuelDeckPrefs();
+  }
+  if(withSound) cardShuffle();
+  updateDeckBadges();
+  if($('#deckPreviewOverlay')?.classList.contains('open')){
+    renderDeckPreviewModal();
+  }
+}
+
+function setDuelDeckMode(mode){
+  const clean = (mode === 'random' || mode === 'special') ? mode : 'main';
+  duelDeckState.mode = clean;
+  if(clean === 'random') ensureRandomDeckIds();
+  saveDuelDeckPrefs();
+  updateDeckBadges();
+}
+
+function setSpecialDeckId(id){
+  const spec = getSpecialDeckById(id);
+  duelDeckState.specialId = spec.id;
+  duelDeckState.mode = 'special';
+  saveDuelDeckPrefs();
+  updateDeckBadges();
+}
+
+function resolveMatchPlayerDeckIds(){
+  // Progression Histoire & Tutoriel utilisent TOUJOURS le deck principal sauvegardé
+  if(G.tutorial.active || G.storyDuel.active){
+    return getPlayerDeckIds();
+  }
+  if(G.challenge.active && Array.isArray(G.challenge.runDeckIds) && G.challenge.runDeckIds.length){
+    return [...G.challenge.runDeckIds];
+  }
+  return getSelectedDuelDeckInfo().ids;
+}
+
+function syncDeckModeBar(barSel, selectSel, metaSel, rerollSel){
+  const bar = $(barSel);
+  if(!bar) return;
+  const info = getSelectedDuelDeckInfo();
+  bar.querySelectorAll('.deck-mode-tab').forEach(tab => {
+    const active = tab.dataset.deckMode === info.mode;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+  const sel = $(selectSel);
+  if(sel){
+    sel.classList.toggle('hidden', info.mode !== 'special');
+    if(sel.value !== duelDeckState.specialId){
+      sel.value = duelDeckState.specialId;
+    }
+  }
+  const meta = $(metaSel);
+  if(meta){
+    if(info.mode === 'special' && info.special){
+      meta.textContent = `${info.stats.total} cartes · ${info.stats.raresPlus} Rares+`;
+      meta.title = info.special.tagline;
+    } else {
+      meta.textContent = info.metaText;
+      meta.title = info.metaText;
+    }
+  }
+  const reroll = $(rerollSel);
+  if(reroll){
+    reroll.classList.toggle('hidden', info.mode !== 'random');
+  }
 }
 
 function updateDeckBadges(){
-  const ids = getPlayerDeckIds();
+  const { slotName, ids } = getActiveDeckInfo();
   const ink = calcDeckInk(ids);
   const badge = $('#lobbyDeckBadge');
   if(badge){
-    badge.textContent = `Mon Deck · ${ink}/${DECK_INK_LIMIT}`;
+    badge.textContent = `${slotName} · ${ink}/${DECK_INK_LIMIT}`;
   }
   const chBtn = $('#challengeDeckBtn');
   if(chBtn){
-    chBtn.textContent = `Mon Deck (${ink}/${DECK_INK_LIMIT})`;
+    chBtn.textContent = `Éditer (${slotName})`;
+  }
+  syncDeckModeBar('#lobbyDeckBar', '#lobbySpecialSelect', '#lobbyDeckMeta', '#lobbyDeckRerollBtn');
+  syncDeckModeBar('#trialDeckBar', '#trialSpecialSelect', '#trialDeckMeta', '#trialDeckRerollBtn');
+  const oppYourDeck = $('#oppDetailYourDeck');
+  if(oppYourDeck){
+    oppYourDeck.textContent = `Votre deck : ${getSelectedDuelDeckInfo().shortLabel}`;
   }
 }
 
@@ -72,7 +414,14 @@ const $ = s => document.querySelector(s);
 
 const INK_START = 3;
 const INK_GAIN = 2;
+const INK_SURGE_TURN = 5;
+const INK_SURGE_GAIN = 3;
+const RECYCLE_INK_GAIN = 2;
 const HAND_START = 4;
+
+export function getTurnInkGain(turn = G.turn){
+  return (!G.tutorial?.active && turn >= INK_SURGE_TURN) ? INK_SURGE_GAIN : INK_GAIN;
+}
 
 const AFF_STYLE = {
   force:     { label:'Force (Rouge)',    icon:'force',     color:'#f87171' },
@@ -101,6 +450,76 @@ const AI_STYLE_DESC = {
 let uidSeq = 1;
 let duelGen = 0; // incrémenté à chaque reset/sortie pour invalider les timers
 
+const BLITZ_PV = 4000;
+const BLITZ_INK_START = 6;
+const SURVIVAL_HEAL = 1500;
+
+const DEFAULT_MODE_CONFIG = () => ({
+  maxHp: PV_JOUEUR,
+  startInk: INK_START,
+  aiDelayMs: 700
+});
+
+const DEFAULT_CHALLENGE_STATE = () => ({
+  active: false,
+  mode: 'challenge',
+  round: 0,
+  streak: 0,
+  roster: [],
+  blitzOpp: null,
+  survivalOpp: null,
+  playerHp: PV_JOUEUR,
+  runDeckIds: null,
+  runDeckLabel: ''
+});
+
+const DEFAULT_ARENA_EVENT_STATE = () => ({
+  chance: 0.22,
+  cooldown: 0,
+  lastEventId: null
+});
+
+const ARENA_EVENTS = [
+  { id:'rain',     kanji:'雨', title:'Pluie d’Encre Céleste', desc:'+2 Encres pour les deux combattants',       color:'#38bdf8' },
+  { id:'eclipse',  kanji:'蝕', title:'Éclipse Dorée',         desc:'Tous les monstres gagnent +250 ATK / +250 DEF', color:'#fbbf24' },
+  { id:'blessing', kanji:'癒', title:'Bénédiction de Naru',   desc:'Les deux combattants récupèrent +400 PV',   color:'#34d399' },
+  { id:'ember',    kanji:'炎', title:'Souffle de Braise',     desc:'Les monstres en Attaque subissent -200 ATK', color:'#f87171' },
+  { id:'mist',     kanji:'霧', title:'Brume d’Équilibre',     desc:'Chaque joueur pioche 1 carte supplémentaire', color:'#a78bfa' }
+];
+
+let arenaEventToastTimer = null;
+
+function hideArenaEventToast(){
+  if(arenaEventToastTimer){
+    clearTimeout(arenaEventToastTimer);
+    arenaEventToastTimer = null;
+  }
+  const toast = $('#arenaEventToast');
+  if(!toast) return;
+  toast.classList.remove('is-visible');
+  toast.setAttribute('aria-hidden', 'true');
+}
+
+function showArenaEventToast(kanji, title, desc, gen){
+  const toast = $('#arenaEventToast');
+  if(!toast) return;
+  if(arenaEventToastTimer){
+    clearTimeout(arenaEventToastTimer);
+    arenaEventToastTimer = null;
+  }
+  $('#arenaEventKanji').textContent = kanji;
+  $('#arenaEventTitle').textContent = title;
+  $('#arenaEventDesc').textContent = desc;
+  toast.setAttribute('aria-hidden', 'false');
+  toast.classList.add('is-visible');
+  arenaEventToastTimer = setTimeout(() => {
+    if(gen !== duelGen) return;
+    toast.classList.remove('is-visible');
+    toast.setAttribute('aria-hidden', 'true');
+    arenaEventToastTimer = null;
+  }, 2600);
+}
+
 const G = {
   inLobby: true,
   opponent: OPPONENTS[0],
@@ -109,6 +528,7 @@ const G = {
   activeSide: 'player',
   turn: 1,
   firstTurnMatch: true, // Seul le tout premier tour du 1er joueur interdit l'attaque
+  inkSurgeAnnounced: false,
   shifumiAnimating: false,
   busyCombat: false,
   paused: false,
@@ -116,12 +536,18 @@ const G = {
   selectedAttackerSlot: null,
   pendingConfirmAction: null,
   fieldSeal: null, // { card, ownerSide }
-  challenge: { active: false, round: 0, roster: [], playerHp: PV_JOUEUR },
+  arenaEvent: DEFAULT_ARENA_EVENT_STATE(),
+  modeConfig: DEFAULT_MODE_CONFIG(),
+  challenge: DEFAULT_CHALLENGE_STATE(),
   tutorial: { active: false, step: 0, onWin: null, onAbort: null },
   storyDuel: { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null },
   player: null,
   enemy: null
 };
+
+function getMaxHp(){
+  return G.modeConfig?.maxHp || PV_JOUEUR;
+}
 
 const NARU_TUTORIAL_OPP = {
   id: 'naru',
@@ -234,15 +660,16 @@ const hpHurtTimers = { player: null, enemy: null };
 
 function setHpText(sideKey, val){
   const el = $(sideKey === 'enemy' ? '#enemyHpTxt' : '#playerHpTxt');
-  if(el) el.innerHTML = Math.max(0, Math.round(val)) + ' <em>/ ' + PV_JOUEUR + ' PV</em>';
+  if(el) el.innerHTML = Math.max(0, Math.round(val)) + ' <em>/ ' + getMaxHp() + ' PV</em>';
 }
 
-function resetHpVisuals(playerStartHp = PV_JOUEUR){
+function resetHpVisuals(playerStartHp = getMaxHp()){
+  const maxHp = getMaxHp();
   ['player', 'enemy'].forEach(sk => {
     if(hpRaf[sk]){ cancelAnimationFrame(hpRaf[sk]); hpRaf[sk] = null; }
     if(hpHurtTimers[sk]){ clearTimeout(hpHurtTimers[sk]); hpHurtTimers[sk] = null; }
-    const startVal = sk === 'player' ? Math.max(0, Math.min(PV_JOUEUR, playerStartHp)) : PV_JOUEUR;
-    const pct = (startVal / PV_JOUEUR * 100) + '%';
+    const startVal = sk === 'player' ? Math.max(0, Math.min(maxHp, playerStartHp)) : maxHp;
+    const pct = (startVal / maxHp * 100) + '%';
     hpShown[sk] = startVal;
     hpTarget[sk] = startVal;
     const txt = $(sk === 'enemy' ? '#enemyHpTxt' : '#playerHpTxt');
@@ -289,8 +716,9 @@ function animateHpRoll(sideKey, targetVal){
 }
 
 function syncSideHpVisual(sideKey, rawHp){
+  const maxHp = getMaxHp();
   const clamped = Math.max(0, rawHp);
-  const pct = Math.max(0, clamped / PV_JOUEUR * 100) + '%';
+  const pct = Math.max(0, clamped / maxHp * 100) + '%';
   const bar = $(sideKey === 'enemy' ? '#enemyHpBar' : '#playerHpBar');
   const trail = $(sideKey === 'enemy' ? '#enemyHpTrail' : '#playerHpTrail');
   if(bar) bar.style.width = pct;
@@ -330,9 +758,10 @@ function makeSideState(nom, deckIds, skipShuffle = false){
   const cards = deckIds.map(createCardInstance);
   return {
     nom,
-    hp: PV_JOUEUR,
-    ink: INK_START,
+    hp: getMaxHp(),
+    ink: G.modeConfig?.startInk ?? INK_START,
     nextTurnBonusInk: 0,
+    recycledTurn: 0,
     deck: skipShuffle ? cards : shuffle(cards),
     hand: [],
     front: [null, null, null, null],
@@ -357,6 +786,7 @@ function createCardInstance(cardId){
     doubleAttack: false,
     faceDown: false,
     ascended: false,
+    isGolden: false,
     statuses: { brulure: 0, entrave: 0, sceau: 0, regen: 0 }
   };
 }
@@ -506,7 +936,8 @@ function getEffectiveAtk(sideKey, slotIdx){
   atk += syn.atk[inst.famille] || 0;
 
   if(G.challenge.active && sideKey === 'enemy' && G.challenge.round > 0){
-    atk += G.challenge.round * 150;
+    const bonusPerRound = G.challenge.mode === 'survival' ? 120 : 150;
+    atk += G.challenge.round * bonusPerRound;
   }
 
   return Math.max(0, atk);
@@ -530,7 +961,8 @@ function getEffectiveDef(sideKey, slotIdx){
   }
 
   if(G.challenge.active && sideKey === 'enemy' && G.challenge.round > 0){
-    def += G.challenge.round * 150;
+    const bonusPerRound = G.challenge.mode === 'survival' ? 120 : 150;
+    def += G.challenge.round * bonusPerRound;
   }
 
   return Math.max(0, def);
@@ -651,6 +1083,10 @@ function openOpponentDetail(oppId){
 
   $('#oppDetailKanji').textContent = opp.kanji;
   $('#oppDetailDiff').textContent = opp.difficulte;
+  const oppYourDeck = $('#oppDetailYourDeck');
+  if(oppYourDeck){
+    oppYourDeck.textContent = `Votre deck : ${getSelectedDuelDeckInfo().shortLabel}`;
+  }
   $('#oppDetailName').textContent = opp.nom;
   $('#oppDetailTitle').textContent = opp.titre;
   $('#oppDetailSpec').textContent = 'Spécialité : ' + opp.specialite;
@@ -702,7 +1138,11 @@ function showLobby(){
   G.targetMode = null;
   G.selectedAttackerSlot = null;
   G.fieldSeal = null;
+  G.arenaEvent = DEFAULT_ARENA_EVENT_STATE();
+  G.modeConfig = DEFAULT_MODE_CONFIG();
+  G.challenge = DEFAULT_CHALLENGE_STATE();
   G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
+  hideArenaEventToast();
   resetHpVisuals();
   closeAllDuelModals();
   updateDeckBadges();
@@ -743,8 +1183,15 @@ function buildCombatPreviewEl(attSideKey, attSlot, defSideKey, defSlot, defInst)
     cls = 'tie';
     resTxt = defInst.posture === 'atk' ? 'ÉGALITÉ' : 'BLOQUÉ';
   } else if(attPow < defVal){
-    cls = 'lose';
-    resTxt = 'DÉFAITE';
+    if(!G.tutorial.active && defInst.posture === 'def'){
+      cls = 'riposte';
+      const attSyn = getFamilySynergies(attSideKey);
+      const recoil = Math.max(0, (defVal - attPow) - attSyn.surplusShield);
+      resTxt = recoil > 0 ? `RIPOSTE -${recoil}` : 'RIPOSTE';
+    } else {
+      cls = 'lose';
+      resTxt = 'DÉFAITE';
+    }
   }
 
   const multTag = tag === 'crit' ? ` (×${mult})` : (tag === 'weak' ? ' (×0.75)' : '');
@@ -963,7 +1410,11 @@ function renderHud(){
     bindPortraitFallback(av);
   }
   $('#enemyName').textContent = G.opponent.nom;
-  $('#enemySpecLabel').textContent = 'Encre';
+  const turnGain = getTurnInkGain();
+  const inkRateTxt = turnGain > INK_GAIN ? `Encre (+${turnGain}/t)` : 'Encre';
+  $('#enemySpecLabel').textContent = inkRateTxt;
+  const playerInkLbl = $('.hud-ink-label-player');
+  if(playerInkLbl) playerInkLbl.textContent = inkRateTxt;
 
   syncSideHpVisual('enemy', G.enemy.hp);
   syncSideHpVisual('player', G.player.hp);
@@ -1048,13 +1499,20 @@ function renderHud(){
     }
   }
 
-  /* Badge Défi du Scribe */
+  /* Badge Épreuves du Scribe */
   const chBadge = $('#challengeBadge');
   if(chBadge){
     chBadge.classList.toggle('hidden', !G.challenge.active);
     if(G.challenge.active){
-      const bonusTxt = G.challenge.round > 0 ? ` (+${G.challenge.round * 150})` : '';
-      chBadge.textContent = `DÉFI ${G.challenge.round + 1}/3${bonusTxt}`;
+      if(G.challenge.mode === 'blitz'){
+        chBadge.textContent = 'BLITZ · 4000 PV';
+      } else if(G.challenge.mode === 'survival'){
+        const bonusTxt = G.challenge.round > 0 ? ` (+${G.challenge.round * 120})` : '';
+        chBadge.textContent = `SURVIE #${G.challenge.streak + 1}${bonusTxt}`;
+      } else {
+        const bonusTxt = G.challenge.round > 0 ? ` (+${G.challenge.round * 150})` : '';
+        chBadge.textContent = `DÉFI ${G.challenge.round + 1}/3${bonusTxt}`;
+      }
     }
   }
 }
@@ -1069,7 +1527,7 @@ function renderAll(){
   renderHud();
 }
 
-/* ---------- Défi du Scribe (3 duels aléatoires enchaînés, 8000 PV) ---------- */
+/* ---------- Hub Épreuves du Scribe (Défi 3 Duels · Duel Blitz · Survie Infinie) ---------- */
 function pickRandomFromIds(ids){
   const id = ids[Math.floor(Math.random() * ids.length)];
   return getOpponentById(id);
@@ -1083,40 +1541,158 @@ function rollScribeChallengeRoster(){
   return [tier1, tier2, tier3];
 }
 
+function pickBlitzOpponent(){
+  return OPPONENTS[Math.floor(Math.random() * OPPONENTS.length)] || OPPONENTS[0];
+}
+
+function pickSurvivalOpponent(round, excludeId = null){
+  const pool = round <= 1
+    ? ['renji', 'sora', 'sextus', 'aoi', 'tetsuo']
+    : (round <= 3
+      ? ['sextus', 'aoi', 'tetsuo', 'euclide', 'kage', 'haku']
+      : ['euclide', 'kage', 'haku', 'kenji', 'akane', 'hypatie', 'yori']);
+  const filtered = pool.filter(id => id !== excludeId);
+  return pickRandomFromIds(filtered.length ? filtered : pool);
+}
+
+function makeChallengeOppCard(opp, tagText, modText){
+  const step = document.createElement('div');
+  step.className = 'challenge-step';
+  step.style.setProperty('--opp-accent', opp.accent || '#e5b95c');
+  const portCls = 'challenge-portrait' + (opp.portraitType === 'kanji' ? ' is-kanji-portrait' : '');
+  step.innerHTML = `
+    <span class="challenge-round-tag">${tagText}</span>
+    <div class="${portCls}">${renderOpponentPortrait(opp)}</div>
+    <div class="challenge-opp-name">${opp.nom}</div>
+    <div class="challenge-opp-diff">${opp.difficulte}</div>
+    <div class="challenge-opp-mod">${modText}</div>
+  `;
+  bindPortraitFallback(step.querySelector('.challenge-portrait'));
+  return step;
+}
+
 function renderChallengeRoster(){
+  const mode = G.challenge.mode || 'challenge';
   const wrap = $('#challengeRoster');
+  const titleEl = $('#trialTitle');
+  const descEl = $('#trialDesc');
+  const recRow = $('#trialRecordRow');
+  const bestEl = $('#trialBestStreak');
+  const startBtn = $('#challengeStartBtn');
+
+  document.querySelectorAll('#trialTabs .trial-tab').forEach(tab => {
+    const active = tab.dataset.trial === mode;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+
   if(!wrap) return;
   wrap.innerHTML = '';
+
+  if(mode === 'blitz'){
+    wrap.classList.add('is-single');
+    if(titleEl) titleEl.textContent = 'Duel Blitz';
+    if(descEl) descEl.innerHTML = 'Affrontement éclair à <b>4000 PV</b> et <b>6 Encres</b> dès l’ouverture avec cadence IA accélérée.';
+    recRow?.classList.add('hidden');
+    if(startBtn) startBtn.textContent = 'Lancer le Blitz';
+
+    const opp = G.challenge.blitzOpp || pickBlitzOpponent();
+    G.challenge.blitzOpp = opp;
+    wrap.appendChild(makeChallengeOppCard(opp, 'Adversaire Blitz', `${BLITZ_PV} PV · 6 Encres`));
+
+    const rules = document.createElement('div');
+    rules.className = 'challenge-rules-card';
+    rules.innerHTML = `
+      <div class="challenge-rules-title">Lois du Duel Blitz</div>
+      <ul class="challenge-rules-list">
+        <li><b>${BLITZ_PV} PV</b> pour chaque camp : les coups directs deviennent décisifs.</li>
+        <li><b>${BLITZ_INK_START} Encres</b> dès le tour 1 pour déployer vos cartes fortes immédiatement.</li>
+        <li><b>Cadence rapide</b> : tours adverses accélérés pour des parties nerveuses.</li>
+      </ul>
+    `;
+    wrap.appendChild(rules);
+    return;
+  }
+
+  if(mode === 'survival'){
+    wrap.classList.add('is-single');
+    if(titleEl) titleEl.textContent = 'Survie Infinie';
+    if(descEl) descEl.innerHTML = 'Enchaînez un maximum de victoires avec <b>+1500 PV récupérés</b> après chaque duel (max 8000).';
+    const best = getSurvivalBestStreak();
+    recRow?.classList.remove('hidden');
+    if(bestEl) bestEl.textContent = `${best} victoire${best > 1 ? 's' : ''}`;
+    if(startBtn) startBtn.textContent = 'Commencer la Survie';
+
+    const opp = G.challenge.survivalOpp || pickSurvivalOpponent(0);
+    G.challenge.survivalOpp = opp;
+    wrap.appendChild(makeChallengeOppCard(opp, 'Vague #1', '8000 PV · Série infinie'));
+
+    const rules = document.createElement('div');
+    rules.className = 'challenge-rules-card';
+    rules.innerHTML = `
+      <div class="challenge-rules-title">Lois de la Survie</div>
+      <ul class="challenge-rules-list">
+        <li><b>Capital persistant</b> : vos PV restent d’une vague à l’autre.</li>
+        <li><b>Soin de victoire</b> : récupérez <b>+${SURVIVAL_HEAL} PV</b> après chaque adversaire vaincu.</li>
+        <li><b>Escalade progressive</b> : l’ennemi gagne <b>+120 ATK/DEF</b> par manche.</li>
+      </ul>
+    `;
+    wrap.appendChild(rules);
+    return;
+  }
+
+  wrap.classList.remove('is-single');
+  if(titleEl) titleEl.textContent = 'Défi du Scribe';
+  if(descEl) descEl.innerHTML = 'Enchaînez <b>3 duels aléatoires</b> à difficulté croissante avec un seul capital de <b>8000 PV</b>.';
+  recRow?.classList.add('hidden');
+  if(startBtn) startBtn.textContent = 'Lancer le Défi';
+
   const mods = ['Échauffement', '+150 ATK/DEF · 4 Encres', '+300 ATK/DEF · 5 Encres'];
   G.challenge.roster.forEach((opp, idx) => {
-    const step = document.createElement('div');
-    step.className = 'challenge-step';
-    step.style.setProperty('--opp-accent', opp.accent || '#e5b95c');
-    const portCls = 'challenge-portrait' + (opp.portraitType === 'kanji' ? ' is-kanji-portrait' : '');
-    step.innerHTML = `
-      <span class="challenge-round-tag">Duel ${idx + 1}/3</span>
-      <div class="${portCls}">${renderOpponentPortrait(opp)}</div>
-      <div class="challenge-opp-name">${opp.nom}</div>
-      <div class="challenge-opp-diff">${opp.difficulte}</div>
-      <div class="challenge-opp-mod">${mods[idx]}</div>
-    `;
-    bindPortraitFallback(step.querySelector('.challenge-portrait'));
-    wrap.appendChild(step);
+    wrap.appendChild(makeChallengeOppCard(opp, `Duel ${idx + 1}/3`, mods[idx]));
   });
 }
 
+function setTrialHubMode(mode){
+  const cleanMode = (mode === 'blitz' || mode === 'survival') ? mode : 'challenge';
+  G.challenge.mode = cleanMode;
+  G.challenge.round = 0;
+  G.challenge.streak = 0;
+  G.challenge.runDeckIds = null;
+  G.challenge.runDeckLabel = '';
+  if(cleanMode === 'blitz'){
+    G.challenge.blitzOpp = pickBlitzOpponent();
+    G.challenge.playerHp = BLITZ_PV;
+  } else if(cleanMode === 'survival'){
+    G.challenge.survivalOpp = pickSurvivalOpponent(0);
+    G.challenge.playerHp = PV_JOUEUR;
+  } else {
+    if(!G.challenge.roster.length) G.challenge.roster = rollScribeChallengeRoster();
+    G.challenge.playerHp = PV_JOUEUR;
+  }
+  renderChallengeRoster();
+}
+
 /* ---------- Shifumi d'ouverture rythmé (3 temps) ---------- */
+function resolveModeConfigForMatch(){
+  if(G.challenge.active && G.challenge.mode === 'blitz'){
+    return { maxHp: BLITZ_PV, startInk: BLITZ_INK_START, aiDelayMs: 420 };
+  }
+  return DEFAULT_MODE_CONFIG();
+}
+
 function startMatchWithOpponent(oppId, opts = {}){
   closeOpponentDetail();
   closeOverlay('#scribeChallengeOverlay');
   closeOverlay('#deckBuilderOverlay');
   if(!opts.keepChallenge){
-    G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+    G.challenge = DEFAULT_CHALLENGE_STATE();
   }
   if(!opts.keepStoryDuel){
     G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
   }
   G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
+  G.modeConfig = resolveModeConfigForMatch();
   G.opponent = getOpponentById(oppId);
   G.inLobby = false;
   duelGen++;
@@ -1125,19 +1701,28 @@ function startMatchWithOpponent(oppId, opts = {}){
   G.targetMode = null;
   G.selectedAttackerSlot = null;
   G.fieldSeal = null;
+  G.arenaEvent = DEFAULT_ARENA_EVENT_STATE();
+  hideArenaEventToast();
 
-  const startHp = G.challenge.active ? Math.max(1, G.challenge.playerHp) : PV_JOUEUR;
-  G.player = makeSideState('Vous (Scribe)', getPlayerDeckIds());
+  const maxHp = getMaxHp();
+  const startHp = G.challenge.active
+    ? Math.max(1, Math.min(maxHp, G.challenge.playerHp))
+    : maxHp;
+  const playerDeckIds = resolveMatchPlayerDeckIds();
+  G.player = makeSideState('Vous (Scribe)', playerDeckIds);
   G.player.hp = startHp;
   G.enemy = makeSideState(G.opponent.nom, G.opponent.deck);
+  if(G.challenge.active && G.challenge.mode === 'challenge' && G.challenge.round > 0){
+    G.enemy.ink = Math.min(ANCRE_MAX, G.modeConfig.startInk + G.challenge.round);
+  } else if(G.challenge.active && G.challenge.mode === 'survival' && G.challenge.round > 0){
+    G.enemy.ink = Math.min(6, G.modeConfig.startInk + Math.floor(G.challenge.round / 2));
+  }
   if(G.opponent.traitId === 'givre_initial'){
     G.enemy.ink = Math.min(ANCRE_MAX, G.enemy.ink + 1);
   }
-  if(G.challenge.active && G.challenge.round > 0){
-    G.enemy.ink = Math.min(ANCRE_MAX, INK_START + G.challenge.round);
-  }
   G.turn = 1;
   G.firstTurnMatch = true;
+  G.inkSurgeAnnounced = false;
   G.shifumiAnimating = false;
   G.phase = 'SHIFUMI';
 
@@ -1146,13 +1731,36 @@ function startMatchWithOpponent(oppId, opts = {}){
   syncArenaFxSize();
   resetHpVisuals(startHp);
 
-  $('#pauseOppSub').textContent = G.challenge.active
-    ? `Défi du Scribe (${G.challenge.round + 1}/3) — ${G.opponent.nom}`
-    : (G.storyDuel.active ? (G.storyDuel.pauseSub || `Mode Histoire — ${G.opponent.nom}`) : `Duel en cours — ${G.opponent.nom}`);
+  const deckTag = (!G.storyDuel.active && !G.tutorial.active)
+    ? (G.challenge.active && G.challenge.runDeckLabel
+      ? G.challenge.runDeckLabel
+      : (duelDeckState.mode !== 'main' ? getSelectedDuelDeckInfo().shortLabel : ''))
+    : '';
+  let modeBanner = deckTag
+    ? `Shifumi d’ouverture contre ${G.opponent.nom} · ${deckTag}…`
+    : `Shifumi d’ouverture contre ${G.opponent.nom}…`;
+  let pauseSub = deckTag
+    ? `Duel en cours — ${G.opponent.nom} (${deckTag})`
+    : `Duel en cours — ${G.opponent.nom}`;
+  if(G.challenge.active){
+    if(G.challenge.mode === 'blitz'){
+      pauseSub = `Duel Blitz — ${G.opponent.nom}`;
+      modeBanner = `Duel Blitz (${BLITZ_PV} PV · 6 Encres) — Shifumi contre ${G.opponent.nom}…`;
+    } else if(G.challenge.mode === 'survival'){
+      pauseSub = `Survie Infinie (#${G.challenge.streak + 1}) — ${G.opponent.nom}`;
+      modeBanner = `Survie Infinie (#${G.challenge.streak + 1}) — Shifumi contre ${G.opponent.nom}…`;
+    } else {
+      pauseSub = `Défi du Scribe (${G.challenge.round + 1}/3) — ${G.opponent.nom}`;
+      modeBanner = `Défi du Scribe (${G.challenge.round + 1}/3) — Shifumi contre ${G.opponent.nom}…`;
+    }
+  } else if(G.storyDuel.active){
+    pauseSub = G.storyDuel.pauseSub || `Mode Histoire — ${G.opponent.nom}`;
+    modeBanner = `Mode Histoire — Shifumi contre ${G.opponent.nom}…`;
+  }
+
+  $('#pauseOppSub').textContent = pauseSub;
   renderAll();
-  setBanner(G.challenge.active
-    ? `Défi du Scribe (${G.challenge.round + 1}/3) — Shifumi contre ${G.opponent.nom}…`
-    : (G.storyDuel.active ? `Mode Histoire — Shifumi contre ${G.opponent.nom}…` : `Shifumi d’ouverture contre ${G.opponent.nom}…`));
+  setBanner(modeBanner);
   openShifumi();
   whoosh(.08);
   playMusicScene(G.opponent.isBoss ? 'boss' : 'duel');
@@ -1263,7 +1871,7 @@ function beginAfterShifumi(){
   }
   renderAll();
   syncArenaFxSize();
-  cardSummon();
+  cardShuffle();
 
   if(G.activeSide === 'player'){
     startPlayerTurn();
@@ -1287,7 +1895,7 @@ function processStartOfTurnEffects(sideKey){
     const hasRegen = (m.statuses?.regen > 0) || (!m.statuses?.sceau && m.effet?.type === 'regen_self');
     if(hasRegen){
       const prev = side.hp;
-      side.hp = Math.min(PV_JOUEUR, side.hp + 250);
+      side.hp = Math.min(getMaxHp(), side.hp + 250);
       const gained = side.hp - prev;
       totalHeal += gained;
       const el = getSlotEl(sideKey, 'front', idx);
@@ -1355,8 +1963,110 @@ async function processEndOfTurnEffects(sideKey, gen){
   checkGameOver();
 }
 
-function startPlayerTurn(){
+async function maybeTriggerArenaEvent(gen){
+  if(G.tutorial.active || G.phase === 'GAME_OVER' || G.turn < 2 || gen !== duelGen) return false;
+  const st = G.arenaEvent || (G.arenaEvent = DEFAULT_ARENA_EVENT_STATE());
+
+  if(st.cooldown > 0){
+    st.cooldown -= 1;
+    st.chance = Math.min(0.70, +(st.chance + 0.12).toFixed(2));
+    return false;
+  }
+  if(Math.random() >= st.chance){
+    st.chance = Math.min(0.70, +(st.chance + 0.12).toFixed(2));
+    return false;
+  }
+
+  const pool = ARENA_EVENTS.filter(ev => ev.id !== st.lastEventId);
+  const ev = pool[Math.floor(Math.random() * pool.length)] || ARENA_EVENTS[0];
+  st.lastEventId = ev.id;
+  st.chance = 0.18;
+  st.cooldown = 1;
+
+  G.busyCombat = true;
+  try {
+    showArenaEventToast(ev.kanji, ev.title, ev.desc, gen);
+    setBanner(`Caprice des Dieux — ${ev.title} : ${ev.desc}`);
+    ascensionBoom();
+
+    if(ev.id === 'rain'){
+      ['player', 'enemy'].forEach(sk => {
+        const s = G[sk];
+        if(!s) return;
+        const before = s.ink;
+        s.ink = Math.min(ANCRE_MAX, s.ink + 2);
+        const av = getAvatarTargetEl(sk);
+        spawnArenaImpact(av, ev.color, 20);
+        if(s.ink > before) spawnFloatingPopup(av, `+${s.ink - before} ENCRE`, 'dmg-popup heal');
+      });
+    } else if(ev.id === 'eclipse'){
+      ['player', 'enemy'].forEach(sk => {
+        G[sk]?.front.forEach((m, idx) => {
+          if(!m) return;
+          m.currentAtk += 250;
+          m.currentDef += 250;
+          const el = getSlotEl(sk, 'front', idx);
+          if(el){
+            spawnShockwave(el, ev.color, 58);
+            spawnArenaImpact(el, ev.color, 18);
+            spawnFloatingPopup(el, '+250/+250', 'dmg-popup heal');
+          }
+        });
+      });
+    } else if(ev.id === 'blessing'){
+      const maxHp = getMaxHp();
+      ['player', 'enemy'].forEach(sk => {
+        const s = G[sk];
+        if(!s) return;
+        const prev = s.hp;
+        s.hp = Math.min(maxHp, s.hp + 400);
+        const gained = s.hp - prev;
+        const av = getAvatarTargetEl(sk);
+        spawnArenaImpact(av, ev.color, 22);
+        if(gained > 0) spawnFloatingPopup(av, `+${gained} PV`, 'dmg-popup heal');
+      });
+    } else if(ev.id === 'ember'){
+      const burnedOut = [];
+      ['player', 'enemy'].forEach(sk => {
+        G[sk]?.front.forEach((m, idx) => {
+          if(!m || m.posture !== 'atk') return;
+          m.currentAtk = Math.max(0, m.currentAtk - 200);
+          const el = getSlotEl(sk, 'front', idx);
+          if(el){
+            spawnArenaImpact(el, ev.color, 18);
+            spawnFloatingPopup(el, '-200 ATK', 'dmg-popup');
+          }
+          if(m.currentAtk <= 0) burnedOut.push([sk, idx]);
+        });
+      });
+      if(burnedOut.length){
+        renderAll();
+        await Promise.all(burnedOut.map(([sk, idx]) => destroySlotWithFx(sk, idx, gen, '#f87171')));
+        if(gen !== duelGen) return true;
+      }
+    } else if(ev.id === 'mist'){
+      ['player', 'enemy'].forEach(sk => {
+        const s = G[sk];
+        if(!s || !s.deck.length) return;
+        s.hand.push(s.deck.pop());
+        const av = getAvatarTargetEl(sk);
+        spawnArenaImpact(av, ev.color, 18);
+        spawnFloatingPopup(av, '+1 CARTE', 'dmg-popup heal');
+      });
+    }
+
+    renderAll();
+    if(!(await waitPaused(520, gen))) return true;
+    checkGameOver();
+    return true;
+  } finally {
+    G.busyCombat = false;
+  }
+}
+
+async function startPlayerTurn(){
   if(G.phase === 'GAME_OVER') return;
+  const gen = duelGen;
   G.activeSide = 'player';
   G.targetMode = null;
   G.selectedAttackerSlot = null;
@@ -1374,6 +2084,16 @@ function startPlayerTurn(){
   if(G.player.nextTurnBonusInk > 0){
     G.player.ink = Math.min(ANCRE_MAX, G.player.ink + G.player.nextTurnBonusInk);
     G.player.nextTurnBonusInk = 0;
+  }
+
+  renderAll();
+  if(!G.tutorial.active && G.turn >= INK_SURGE_TURN && !G.inkSurgeAnnounced && G.phase !== 'GAME_OVER'){
+    G.inkSurgeAnnounced = true;
+    showArenaEventToast('墨', 'Flux d’Encre Accéléré', `À partir du tour ${INK_SURGE_TURN}, chaque camp recharge +${INK_SURGE_GAIN} Encres par tour !`, gen);
+  }
+  if(!G.tutorial.active && G.turn >= 2 && G.phase !== 'GAME_OVER'){
+    await maybeTriggerArenaEvent(gen);
+    if(gen !== duelGen || G.phase === 'GAME_OVER') return;
   }
 
   if(G.player.deck.length >= 2){
@@ -1486,8 +2206,43 @@ async function endPlayerTurn(){
   }
   if(gen !== duelGen || G.phase === 'GAME_OVER') return;
   if(tut?.kind === 'end_turn') G.tutorial.step += 1;
-  G.player.ink = Math.min(ANCRE_MAX, G.player.ink + INK_GAIN);
+  const gain = getTurnInkGain();
+  const prevInk = G.player.ink;
+  G.player.ink = Math.min(ANCRE_MAX, prevInk + gain);
+  if(G.player.ink > prevInk && gain > INK_GAIN){
+    spawnFloatingPopup(getAvatarTargetEl('player'), `+${G.player.ink - prevInk} ENCRE`, 'dmg-popup heal');
+  }
   startEnemyTurn();
+}
+
+function canRecycleCard(sideKey){
+  const side = G[sideKey];
+  if(!side || G.tutorial.active) return false;
+  return side.recycledTurn !== G.turn && side.ink < ANCRE_MAX && side.hand.length > 0;
+}
+
+export function recycleHandCard(sideKey, handIdx){
+  const side = G[sideKey];
+  if(!side || !canRecycleCard(sideKey)) return false;
+  const inst = side.hand[handIdx];
+  if(!inst) return false;
+
+  side.hand.splice(handIdx, 1);
+  side.graveyard.push(inst);
+  side.recycledTurn = G.turn;
+  const prevInk = side.ink;
+  side.ink = Math.min(ANCRE_MAX, prevInk + RECYCLE_INK_GAIN);
+  const gained = side.ink - prevInk;
+
+  cardShuffle();
+  const targetEl = getAvatarTargetEl(sideKey);
+  if(targetEl){
+    spawnArenaImpact(targetEl, '#38bdf8', 20);
+    spawnFloatingPopup(targetEl, `+${gained} ENCRE`, 'dmg-popup heal');
+  }
+  renderAll();
+  setBanner(`${side.nom} recycle ${inst.nom} (+${gained} Encre${gained > 1 ? 's' : ''}).`);
+  return true;
 }
 
 /* ---------- Actions du joueur sur les cartes ---------- */
@@ -1576,6 +2331,21 @@ function onHandCardClick(handIdx){
     btns.appendChild(setBtn);
   }
 
+  const recycleUsed = G.player.recycledTurn === G.turn;
+  const recycleFull = G.player.ink >= ANCRE_MAX;
+  const recycleDisabled = Boolean(tut) || recycleUsed || recycleFull;
+  const recycleLabel = tut
+    ? 'Recycler indisponible (Tutoriel)'
+    : (recycleUsed
+      ? 'Recyclage déjà utilisé ce tour'
+      : (recycleFull
+        ? `Encre au maximum (${ANCRE_MAX}/${ANCRE_MAX})`
+        : `Recycler la carte (+${RECYCLE_INK_GAIN} Encres)`));
+  btns.appendChild(mkActionBtn(`${svgIcon('swap')}<span>${recycleLabel}</span>`, 'ink-recycle', recycleDisabled, () => {
+    closeOverlay('#cardActionOverlay');
+    recycleHandCard('player', handIdx);
+  }));
+
   btns.appendChild(mkActionBtn(`${svgIcon('search')}<span>Voir l’anecdote complète</span>`, '', false, () => {
     closeOverlay('#cardActionOverlay');
     inspectCard(inst);
@@ -1632,7 +2402,89 @@ function beginAscensionTarget(handIdx){
   setBanner('Ascension — Touchez le monstre allié à sacrifier', true);
 }
 
+async function checkAndTriggerGoldenFusion(sideKey, focusSlotIdx, gen){
+  if(G.tutorial.active || G.phase === 'GAME_OVER' || gen !== duelGen) return false;
+  const side = G[sideKey];
+  if(!side) return false;
+
+  let keepIdx = -1;
+  let partnerIdx = -1;
+  const focus = side.front[focusSlotIdx];
+  if(focus && !focus.isGolden){
+    partnerIdx = side.front.findIndex((m, i) => i !== focusSlotIdx && m && m.id === focus.id && !m.isGolden);
+    if(partnerIdx !== -1) keepIdx = focusSlotIdx;
+  }
+  if(keepIdx === -1){
+    for(let i = 0; i < side.front.length; i++){
+      const a = side.front[i];
+      if(!a || a.isGolden) continue;
+      const j = side.front.findIndex((b, idx) => idx > i && b && b.id === a.id && !b.isGolden);
+      if(j !== -1){ keepIdx = j; partnerIdx = i; break; }
+    }
+  }
+  if(keepIdx === -1 || partnerIdx === -1) return false;
+
+  const survivor = side.front[keepIdx];
+  const partner = side.front[partnerIdx];
+  if(!survivor || !partner) return false;
+
+  const keepEl = getSlotEl(sideKey, 'front', keepIdx);
+  const partnerEl = getSlotEl(sideKey, 'front', partnerIdx);
+  if(partnerEl) partnerEl.classList.add('ascension-sacrifice');
+  if(partnerEl && keepEl){
+    spawnAscensionConvergence(partnerEl, keepEl, '#fde047');
+  }
+  whoosh(.12);
+  if(!(await waitPaused(260, gen))){
+    partnerEl?.classList.remove('ascension-sacrifice');
+    return false;
+  }
+  partnerEl?.classList.remove('ascension-sacrifice');
+  if(gen !== duelGen || side.front[keepIdx] !== survivor || side.front[partnerIdx] !== partner) return false;
+
+  side.front[partnerIdx] = null;
+  side.graveyard.push(partner);
+
+  survivor.isGolden = true;
+  survivor.currentAtk = Math.max(survivor.currentAtk, partner.currentAtk) + 500;
+  survivor.currentDef = Math.max(survivor.currentDef, partner.currentDef) + 500;
+  survivor.doubleAttack = Boolean(survivor.doubleAttack || partner.doubleAttack);
+  survivor.shielded = Boolean(survivor.shielded || partner.shielded);
+  survivor.statuses = survivor.statuses || { brulure:0, entrave:0, sceau:0, regen:0 };
+  survivor.statuses.regen = Math.max(survivor.statuses.regen || 0, partner.statuses?.regen || 0);
+  survivor.statuses.brulure = 0;
+  survivor.statuses.entrave = 0;
+  if(survivor.posture === 'def' && partner.posture === 'atk' && survivor.summonedTurn === G.turn){
+    survivor.posture = 'atk';
+  }
+
+  ascensionBoom();
+  renderAll();
+  const finalEl = getSlotEl(sideKey, 'front', keepIdx);
+  if(finalEl){
+    finalEl.classList.add('ascension-arrival');
+    const pillar = document.createElement('div');
+    pillar.className = 'ascension-pillar';
+    finalEl.appendChild(pillar);
+    spawnAscensionPillar(finalEl, '#fde047');
+    spawnFloatingPopup(finalEl, 'FUSION DORÉE !', 'crit-callout finisher');
+    setTimeout(() => {
+      if(gen === duelGen){
+        spawnFloatingPopup(finalEl, '★ +500 ATK/DEF', 'dmg-popup heal');
+      }
+    }, 110);
+    setTimeout(() => {
+      finalEl.classList.remove('ascension-arrival');
+      pillar.remove();
+    }, 520);
+  }
+  setBanner(`${side.nom} fusionne deux ${survivor.nom} en Version Dorée (+500 ATK/DEF) !`);
+  await waitPaused(360, gen);
+  return true;
+}
+
 async function summonMonster(sideKey, handIdx, slotIdx, posture){
+  const gen = duelGen;
   const side = G[sideKey];
   const inst = side.hand[handIdx];
   if(!inst || side.front[slotIdx]) return;
@@ -1654,13 +2506,17 @@ async function summonMonster(sideKey, handIdx, slotIdx, posture){
   if(slotEl){
     const affCol = AFF_STYLE[inst.affinite].color;
     slotEl.classList.add('summon-pop');
-    spawnShockwave(slotEl, affCol, 58);
-    spawnArenaImpact(slotEl, affCol, 18);
+    spawnSummonSeal(slotEl, affCol);
+    spawnShockwave(slotEl, affCol, 64);
+    spawnArenaImpact(slotEl, affCol, 20);
     setTimeout(() => slotEl.classList.remove('summon-pop'), 360);
   }
   setBanner(`${side.nom} invoque ${inst.nom} en ${posture === 'atk' ? 'Attaque' : 'Défense'} !`);
 
   await resolveOnSummonEffect(sideKey, slotIdx, inst);
+  if(gen !== duelGen) return;
+  await checkAndTriggerGoldenFusion(sideKey, slotIdx, gen);
+  if(gen !== duelGen) return;
   checkGameOver();
   if(G.tutorial.active && sideKey === 'player' && getTutStep()?.kind === 'hand_summon' && G.phase !== 'GAME_OVER'){
     advanceTutorialStep();
@@ -1677,8 +2533,19 @@ async function summonWithAscension(sideKey, handIdx, sacSlotIdx, posture = 'atk'
   if(side.ink < ascCost) return;
 
   G.targetMode = null;
-  await destroySlotWithFx(sideKey, sacSlotIdx, gen, '#fbbf24');
-  if(gen !== duelGen) return;
+  const sacEl = getSlotEl(sideKey, 'front', sacSlotIdx);
+  if(sacEl){
+    sacEl.classList.add('ascension-sacrifice');
+    spawnAscensionConvergence(sacEl, sacEl, '#fbbf24');
+    whoosh(.12);
+    if(!(await waitPaused(260, gen))) return;
+    sacEl.classList.remove('ascension-sacrifice');
+  }
+
+  if(side.front[sacSlotIdx] === sac){
+    side.front[sacSlotIdx] = null;
+    side.graveyard.push(sac);
+  }
 
   side.ink -= ascCost;
   side.hand.splice(handIdx, 1);
@@ -1702,15 +2569,29 @@ async function summonWithAscension(sideKey, handIdx, sacSlotIdx, posture = 'atk'
   renderAll();
   const slotEl = getSlotEl(sideKey, 'front', sacSlotIdx);
   if(slotEl){
-    slotEl.classList.add('summon-pop');
-    spawnShockwave(slotEl, '#fbbf24', 92);
-    spawnArenaImpact(slotEl, '#fbbf24', 32);
+    slotEl.classList.add('ascension-arrival');
+    const pillar = document.createElement('div');
+    pillar.className = 'ascension-pillar';
+    slotEl.appendChild(pillar);
+    spawnAscensionPillar(slotEl, '#fbbf24');
     spawnFloatingPopup(slotEl, 'ASCENSION !', 'crit-callout crit');
-    setTimeout(() => slotEl.classList.remove('summon-pop'), 380);
+    setTimeout(() => {
+      if(gen === duelGen){
+        const statTxt = inst.effet?.type === 'ascension_fury' ? '+700 ATK · 2× FRAPPE' : (sac.famille === inst.famille ? '+500 ATK · +300 DEF' : '+300 / +300');
+        spawnFloatingPopup(slotEl, statTxt, 'dmg-popup heal');
+      }
+    }, 110);
+    setTimeout(() => {
+      slotEl.classList.remove('ascension-arrival');
+      pillar.remove();
+    }, 500);
   }
   setBanner(`${side.nom} accomplit une Ascension : ${sac.nom} s’élève en ${inst.nom} !`);
 
   await resolveOnSummonEffect(sideKey, sacSlotIdx, inst);
+  if(gen !== duelGen) return;
+  await checkAndTriggerGoldenFusion(sideKey, sacSlotIdx, gen);
+  if(gen !== duelGen) return;
   checkGameOver();
   if(G.tutorial.active && sideKey === 'player' && getTutStep()?.kind === 'hand_ascension' && G.phase !== 'GAME_OVER'){
     advanceTutorialStep();
@@ -1752,7 +2633,7 @@ function setBackCard(sideKey, handIdx, slotIdx){
 
 /* ---------- Clics sur le plateau (avant & arrière) ---------- */
 function onFrontSlotClick(sideKey, idx){
-  if(G.busyCombat) return;
+  if(G.busyCombat || G.phase === 'GAME_OVER') return;
   const inst = G[sideKey].front[idx];
 
   if(G.targetMode?.kind === 'summon_front' && sideKey === 'player' && !inst){
@@ -1826,8 +2707,8 @@ function onFrontSlotClick(sideKey, idx){
     const preview = $('#actionCardPreview');
     preview.innerHTML = '';
     preview.appendChild(renderFieldCardNode(inst, 'player', idx));
-    $('#actionCardName').textContent = `${inst.symbole} • ${inst.nom}`;
-    $('#actionCardInfo').textContent = `Posture : ${inst.posture === 'atk' ? 'Attaque' : 'Défense'} · ${getEffectiveAtk('player', idx)} ATK / ${getEffectiveDef('player', idx)} DEF`;
+    $('#actionCardName').textContent = `${inst.isGolden ? '★ ' : ''}${inst.symbole} • ${inst.nom}`;
+    $('#actionCardInfo').textContent = `${inst.isGolden ? 'Version Dorée · ' : ''}Posture : ${inst.posture === 'atk' ? 'Attaque' : 'Défense'} · ${getEffectiveAtk('player', idx)} ATK / ${getEffectiveDef('player', idx)} DEF`;
     $('#actionCardFx').textContent = inst.effet ? inst.effet.txt : inst.description;
 
     const btns = $('#actionButtons');
@@ -1855,6 +2736,7 @@ function onFrontSlotClick(sideKey, idx){
 }
 
 function onBackSlotClick(sideKey, idx){
+  if(G.phase === 'GAME_OVER') return;
   const inst = G[sideKey].back[idx];
   if(G.targetMode?.kind === 'set_back' && sideKey === 'player' && !inst){
     setBackCard('player', G.targetMode.handIdx, idx);
@@ -2049,7 +2931,7 @@ async function executeSpellEffect(sideKey, inst){
   side.graveyard.push(inst);
   if(t === 'soin_pv'){
     const prev = side.hp;
-    side.hp = Math.min(PV_JOUEUR, side.hp + 500);
+    side.hp = Math.min(getMaxHp(), side.hp + 500);
     const gained = side.hp - prev;
     const targetEl = getAvatarTargetEl(sideKey);
     spawnArenaImpact(targetEl, '#34d399', 22);
@@ -2102,7 +2984,7 @@ async function executeSpellEffect(sideKey, inst){
     }
   } else if(t === 'voix_des_dieux'){
     const prev = side.hp;
-    side.hp = Math.min(PV_JOUEUR, side.hp + 800);
+    side.hp = Math.min(getMaxHp(), side.hp + 800);
     const gained = side.hp - prev;
     let boosted = 0;
     side.front.forEach((m, i) => {
@@ -2607,11 +3489,37 @@ async function executeAttack(attSideKey, attSlot, defSideKey, defSlot /* null = 
         spawnFloatingPopup(defEl, 'BLOQUÉ', 'crit-callout weak');
         setBanner(`${def.nom} (${defVal} DEF) résiste à l’assaut !`);
       } else {
-        const recoil = Math.max(0, (defVal - attPow) - attSyn.surplusShield);
+        const gap = defVal - attPow;
+        const recoil = Math.max(0, gap - attSyn.surplusShield);
         attSide.hp = Math.max(0, attSide.hp - recoil);
-        spawnFloatingPopup(attEl, `-${recoil} PV`, 'dmg-popup crit');
-        spawnFloatingPopup(getAvatarTargetEl(attSideKey), `-${recoil} PV`, 'dmg-popup crit');
-        setBanner(`${def.nom} (${defVal} DEF) repousse ${att.nom} · Contrecoup -${recoil} PV !`);
+        if(recoil > 0){
+          spawnFloatingPopup(attEl, `-${recoil} PV`, 'dmg-popup crit');
+          spawnFloatingPopup(getAvatarTargetEl(attSideKey), `-${recoil} PV`, 'dmg-popup crit');
+        }
+        if(!G.tutorial.active){
+          if(defEl){
+            defEl.classList.add(defSideKey === 'player' ? 'lunge-up' : 'lunge-down');
+          }
+          spawnSlashTrail(defEl, attEl, '#60a5fa', gap >= attPow);
+          whoosh(.1);
+          attEl?.classList.add('hit-flash');
+          if(!(await waitPaused(150, gen))) return;
+          defEl?.classList.remove('lunge-up', 'lunge-down');
+          attEl?.classList.remove('hit-flash');
+
+          const atkLoss = Math.max(150, Math.round(gap * 0.5));
+          att.currentAtk = Math.max(0, att.currentAtk - atkLoss);
+          if(att.currentAtk <= 0 || gap >= attPow){
+            destroyAtt = true;
+            spawnFloatingPopup(attEl, 'BRISÉ EN RIPOSTE', 'crit-callout crit');
+            setBanner(`${def.nom} (${defVal} DEF) riposte et brise ${att.nom} (-${recoil} PV) !`);
+          } else {
+            spawnFloatingPopup(attEl, `RIPOSTE -${atkLoss} ATK`, 'crit-callout weak');
+            setBanner(`${def.nom} (${defVal} DEF) riposte : ${att.nom} perd ${atkLoss} ATK (-${recoil} PV) !`);
+          }
+        } else {
+          setBanner(`${def.nom} (${defVal} DEF) repousse ${att.nom} · Contrecoup -${recoil} PV !`);
+        }
       }
 
       /* Riposte Entrave si le défenseur en Défense porte le pouvoir entrave_riposte */
@@ -2703,7 +3611,8 @@ async function runTutorialEnemyTurn(gen){
   await processEndOfTurnEffects('enemy', gen);
   if(gen !== duelGen || G.phase === 'GAME_OVER') return;
   G.firstTurnMatch = false;
-  G.enemy.ink = Math.min(ANCRE_MAX, G.enemy.ink + INK_GAIN);
+  const enemyGain = getTurnInkGain();
+  G.enemy.ink = Math.min(ANCRE_MAX, G.enemy.ink + enemyGain);
   G.turn += 1;
   startPlayerTurn();
 }
@@ -2733,12 +3642,17 @@ async function startEnemyTurn(){
   }
 
   renderAll();
+  if(!G.tutorial.active && G.turn >= INK_SURGE_TURN && !G.inkSurgeAnnounced && G.phase !== 'GAME_OVER'){
+    G.inkSurgeAnnounced = true;
+    showArenaEventToast('墨', 'Flux d’Encre Accéléré', `À partir du tour ${INK_SURGE_TURN}, chaque camp recharge +${INK_SURGE_GAIN} Encres par tour !`, gen);
+  }
   if(G.tutorial.active){
     await runTutorialEnemyTurn(gen);
     return;
   }
+  const aiDelay = G.modeConfig?.aiDelayMs ?? 700;
   setBanner(`${G.opponent.nom} réfléchit…`);
-  if(!(await waitPaused(650, gen))) return;
+  if(!(await waitPaused(Math.round(aiDelay * 0.9), gen))) return;
 
   if(G.enemy.deck.length >= 2){
     const a = G.enemy.deck.pop();
@@ -2754,14 +3668,16 @@ async function startEnemyTurn(){
   }
   renderAll();
   setBanner(`${G.opponent.nom} pioche une carte.`);
-  if(!(await waitPaused(550, gen))) return;
+  if(!(await waitPaused(Math.round(aiDelay * 0.78), gen))) return;
 
-  for(let step = 0; step < 5; step++){
+  for(let step = 0; step < 6; step++){
     if(G.phase === 'GAME_OVER') return;
     const action = pickBestAiMainAction();
     if(!action) break;
 
-    if(action.kind === 'summon'){
+    if(action.kind === 'recycle'){
+      recycleHandCard('enemy', action.handIdx);
+    } else if(action.kind === 'summon'){
       await summonMonster('enemy', action.handIdx, action.slotIdx, action.posture);
     } else if(action.kind === 'ascension'){
       await summonWithAscension('enemy', action.handIdx, action.sacSlotIdx, action.posture);
@@ -2785,7 +3701,7 @@ async function startEnemyTurn(){
       }
     }
     if(G.phase === 'GAME_OVER') return;
-    if(!(await waitPaused(700, gen))) return;
+    if(!(await waitPaused(aiDelay, gen))) return;
   }
 
   for(let slot = 0; slot < 4; slot++){
@@ -2798,7 +3714,7 @@ async function startEnemyTurn(){
       if(target === undefined) break;
       await executeAttack('enemy', slot, 'player', target);
       if(G.phase === 'GAME_OVER') return;
-      if(!(await waitPaused(700, gen))) return;
+      if(!(await waitPaused(aiDelay, gen))) return;
     }
   }
 
@@ -2806,9 +3722,14 @@ async function startEnemyTurn(){
   await processEndOfTurnEffects('enemy', gen);
   if(gen !== duelGen || G.phase === 'GAME_OVER') return;
   G.firstTurnMatch = false;
-  G.enemy.ink = Math.min(ANCRE_MAX, G.enemy.ink + INK_GAIN);
+  const enemyTurnGain = getTurnInkGain();
+  const prevEnemyInk = G.enemy.ink;
+  G.enemy.ink = Math.min(ANCRE_MAX, prevEnemyInk + enemyTurnGain);
+  if(G.enemy.ink > prevEnemyInk && enemyTurnGain > INK_GAIN){
+    spawnFloatingPopup(getAvatarTargetEl('enemy'), `+${G.enemy.ink - prevEnemyInk} ENCRE`, 'dmg-popup heal');
+  }
   G.turn += 1;
-  startPlayerTurn();
+  await startPlayerTurn();
 }
 
 function pickBestAiMainAction(){
@@ -2818,7 +3739,7 @@ function pickBestAiMainAction(){
   const playerMaxAtk = Math.max(0, ...G.player.front.map((m, i) => m ? getEffectiveAtk('player', i) : 0));
 
   const healThresh = style === 'alchemy' ? 0.94 : 0.72;
-  if(G.enemy.hp <= Math.round(PV_JOUEUR * healThresh)){
+  if(G.enemy.hp <= Math.round(getMaxHp() * healThresh)){
     const hi = G.enemy.hand.findIndex(c => c.effet?.type === 'soin_pv' && getEffectiveCost('enemy', c) <= G.enemy.ink);
     if(hi !== -1) return { kind:'spell', handIdx:hi };
   }
@@ -2890,7 +3811,8 @@ function pickBestAiMainAction(){
     G.enemy.hand.forEach((c, i) => {
       if(c.categorie !== 'monstre') return;
       if(getEffectiveCost('enemy', c) > G.enemy.ink) return;
-      const sc = c.atk + (c.effet ? 250 : 0) + c.cout * 40;
+      const fusionBonus = (!G.tutorial.active && G.enemy.front.some(m => m && m.id === c.id && !m.isGolden)) ? 450 : 0;
+      const sc = c.atk + (c.effet ? 250 : 0) + c.cout * 40 + fusionBonus;
       if(sc > bestScore){ bestScore = sc; bestIdx = i; }
     });
     if(bestIdx !== -1){
@@ -2917,7 +3839,58 @@ function pickBestAiMainAction(){
   const extraEspIdx = G.enemy.hand.findIndex(c => c.effet?.type === 'espionnage' && getEffectiveCost('enemy', c) <= G.enemy.ink);
   if(extraEspIdx !== -1) return { kind:'spell', handIdx:extraEspIdx };
 
+  const recycleAction = pickBestAiRecycleAction(emptyFront, emptyBack);
+  if(recycleAction) return recycleAction;
+
   return null;
+}
+
+function pickBestAiRecycleAction(emptyFront, emptyBack){
+  if(!canRecycleCard('enemy') || G.enemy.hand.length < 2) return null;
+  const boostedInk = Math.min(ANCRE_MAX, G.enemy.ink + RECYCLE_INK_GAIN);
+  const rarValue = { commune: 0, rare: 45, epique: 90, legendaire: 150 };
+  const hasAllyFront = G.enemy.front.some(Boolean);
+
+  // Vérifier si recycler débloque une carte forte ou nécessaire dans la main
+  let targetIdx = -1;
+  let targetScore = -1;
+  G.enemy.hand.forEach((c, i) => {
+    const cost = getEffectiveCost('enemy', c);
+    const ascCost = (c.categorie === 'monstre' && c.cout >= 5 && hasAllyFront) ? getAscensionCost('enemy', c) : 99;
+    const unlockedByRecycle = (cost > G.enemy.ink && cost <= boostedInk) || (ascCost > G.enemy.ink && ascCost <= boostedInk);
+    if(!unlockedByRecycle) return;
+    if(c.categorie === 'monstre' && emptyFront === -1 && ascCost > boostedInk) return;
+    const sc = (c.atk || 1100) + (rarValue[c.rarete] || 0) + (c.effet ? 300 : 0);
+    if(sc > targetScore){ targetScore = sc; targetIdx = i; }
+  });
+
+  // Sinon, si Encre très basse (<= 2) et au moins 3 cartes bloquées en main, stocker +2 Encres pour le tour suivant
+  const shouldBankInk = targetIdx === -1 && G.enemy.hand.length >= 3 && G.enemy.ink <= 2;
+  if(targetIdx === -1 && !shouldBankInk) return null;
+
+  let bestSacIdx = -1;
+  let lowestKeepVal = 999999;
+  const handCounts = {};
+  G.enemy.hand.forEach(c => { handCounts[c.id] = (handCounts[c.id] || 0) + 1; });
+
+  G.enemy.hand.forEach((c, i) => {
+    if(i === targetIdx) return;
+    const cost = getEffectiveCost('enemy', c);
+    let keepVal = (rarValue[c.rarete] || 0) + (c.effet ? 160 : 0) + (c.atk ? Math.round(c.atk / 12) : 120);
+    if(handCounts[c.id] > 1) keepVal -= 140;
+    if(c.categorie === 'terrain' && G.fieldSeal?.ownerSide === 'enemy' && G.fieldSeal.card.id === c.id) keepVal -= 220;
+    if(c.effet?.type === 'soin_pv' && G.enemy.hp >= getMaxHp() - 250) keepVal -= 180;
+    if((c.effet?.type === 'piege_annule' || c.effet?.type === 'contre_magie') && emptyBack === -1) keepVal -= 160;
+    if(cost > boostedInk + 2 && G.turn < 4) keepVal -= 90;
+    if(c.categorie === 'monstre' && c.cout <= 2 && G.turn >= 5) keepVal -= 80;
+    if(keepVal < lowestKeepVal){
+      lowestKeepVal = keepVal;
+      bestSacIdx = i;
+    }
+  });
+
+  if(bestSacIdx === -1) return null;
+  return { kind: 'recycle', handIdx: bestSacIdx };
 }
 
 function pickBestAiAttackTarget(attSlot){
@@ -3008,12 +3981,13 @@ function inspect(titre, cat, affHtml, cout, desc, lore = ''){
 function inspectCard(c, overrideCat){
   const catLabel = overrideCat || `${CATS[c.categorie].nom} • ${FAMILLES[c.famille]} • ${RARETES[c.rarete].nom}`;
   const affInfo = AFF_STYLE[c.affinite];
+  const goldenLine = c.isGolden ? '[Version Dorée ★ +500 ATK/DEF]' : '';
   const statsLine = c.categorie === 'monstre' ? `${c.currentAtk ?? c.atk} ATK / ${c.currentDef ?? c.def} DEF` : '';
   const fxLine = c.effet ? `Effet : ${c.effet.txt}` : 'Carte classique — Aucun effet spécial.';
-  const body = [statsLine, fxLine, c.description].filter(Boolean).join('\n');
+  const body = [goldenLine, statsLine, fxLine, c.description].filter(Boolean).join('\n');
 
   inspect(
-    `${c.symbole} • ${c.nom}`,
+    `${c.isGolden ? '★ ' : ''}${c.symbole} • ${c.nom}`,
     catLabel,
     `Affinité : ${svgIcon(affInfo.icon)} <span>${affInfo.label}</span>`,
     `${c.cout} Encre${c.cout > 1 ? 's' : ''}`,
@@ -3035,13 +4009,45 @@ function triangleHelp(){
   );
 }
 
-/* ---------- Fin de partie ---------- */
+/* ---------- Fin de partie & Coup de Grâce ---------- */
+async function triggerLethalFinisherAndEndDuel(win, title, desc){
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const gen = duelGen;
+  if(!reduced){
+    const flash = $('#arenaFinisherFlash');
+    const targetEl = getAvatarTargetEl(win ? 'enemy' : 'player');
+    flash?.classList.remove('is-active', 'is-defeat');
+    void flash?.offsetWidth;
+    if(flash){
+      if(!win) flash.classList.add('is-defeat');
+      flash.classList.add('is-active');
+    }
+    spawnFinisherSlash(targetEl, win ? '#fbbf24' : '#ef4444');
+    spawnFloatingPopup(targetEl, win ? 'COUP DE GRÂCE !' : 'CHUTE…', 'crit-callout finisher');
+    triggerShake(true);
+    hitImpact(true);
+    ascensionBoom();
+    await waitPaused(680, gen);
+    flash?.classList.remove('is-active', 'is-defeat');
+    if(gen !== duelGen) return;
+  }
+  endDuel(win, title, desc);
+}
+
 function checkGameOver(){
   if(G.phase === 'GAME_OVER') return;
   if(G.enemy.hp <= 0){
-    endDuel(true, 'Victoire !', `Vous avez vaincu ${G.opponent.nom} au tour ${G.turn} !`);
+    G.phase = 'GAME_OVER';
+    G.targetMode = null;
+    G.selectedAttackerSlot = null;
+    renderAll();
+    triggerLethalFinisherAndEndDuel(true, 'Victoire !', `Vous avez vaincu ${G.opponent.nom} au tour ${G.turn} !`);
   } else if(G.player.hp <= 0){
-    endDuel(false, 'Défaite', `${G.opponent.nom} l’emporte au tour ${G.turn}.`);
+    G.phase = 'GAME_OVER';
+    G.targetMode = null;
+    G.selectedAttackerSlot = null;
+    renderAll();
+    triggerLethalFinisherAndEndDuel(false, 'Défaite', `${G.opponent.nom} l’emporte au tour ${G.turn}.`);
   }
 }
 
@@ -3079,7 +4085,41 @@ function endDuel(win, title, desc){
   } else if(G.challenge.active){
     G.challenge.playerHp = Math.max(0, G.player?.hp ?? G.challenge.playerHp);
     if(lobbyBtn) lobbyBtn.classList.add('hidden');
-    if(win && G.challenge.round < 2){
+    const mode = G.challenge.mode || 'challenge';
+
+    if(mode === 'blitz'){
+      $('#resultKanji').textContent = win ? '勝利' : '敗北';
+      $('#resultTitle').textContent = win ? 'Duel Blitz Remporté !' : 'Duel Blitz Perdu';
+      $('#resultDesc').textContent = win
+        ? `Victoire éclair contre ${G.opponent.nom} au tour ${G.turn} (${G.challenge.playerHp} / ${BLITZ_PV} PV).`
+        : `${desc} (Format Blitz ${BLITZ_PV} PV)`;
+      if(restartSpan) restartSpan.textContent = 'Nouveau Blitz';
+      if(menuTxt) menuTxt.textContent = 'Menu principal';
+    } else if(mode === 'survival'){
+      if(win){
+        const newStreak = G.challenge.streak + 1;
+        G.challenge.streak = newStreak;
+        const best = saveSurvivalBestStreak(newStreak);
+        const rawHp = Math.max(1, G.player?.hp ?? PV_JOUEUR);
+        const healedHp = Math.min(PV_JOUEUR, rawHp + SURVIVAL_HEAL);
+        const healedGain = healedHp - rawHp;
+        G.challenge.playerHp = healedHp;
+        const nextOpp = pickSurvivalOpponent(G.challenge.round + 1, G.opponent.id);
+        G.challenge.survivalOpp = nextOpp;
+        $('#resultKanji').textContent = '勝利';
+        $('#resultTitle').textContent = `Survie — Victoire #${newStreak} !`;
+        $('#resultDesc').textContent = `Soin +${healedGain} PV (${healedHp} / ${PV_JOUEUR} PV) · Record : ${best} · Prochain : ${nextOpp.nom} (${nextOpp.difficulte}).`;
+        if(restartSpan) restartSpan.textContent = `Vague suivante (#${newStreak + 1})`;
+        if(menuTxt) menuTxt.textContent = 'Terminer la survie';
+      } else {
+        const best = saveSurvivalBestStreak(G.challenge.streak);
+        $('#resultKanji').textContent = '敗北';
+        $('#resultTitle').textContent = 'Fin de Survie Infinie';
+        $('#resultDesc').textContent = `${desc} · Série finale : ${G.challenge.streak} victoire${G.challenge.streak > 1 ? 's' : ''} (Record : ${best}).`;
+        if(restartSpan) restartSpan.textContent = 'Nouvelle Survie';
+        if(menuTxt) menuTxt.textContent = 'Menu principal';
+      }
+    } else if(win && G.challenge.round < 2){
       const nextIdx = G.challenge.round + 1;
       const nextOpp = G.challenge.roster[nextIdx];
       $('#resultKanji').textContent = '勝利';
@@ -3124,7 +4164,7 @@ const CONFIRM_ACTIONS = {
     run: () => {
       if(G.tutorial.active) openStoryTutorialDuel(G.tutorial.onWin, G.tutorial.onAbort);
       else if(G.storyDuel.active) openStoryFreeDuel(G.storyDuel.oppId, G.storyDuel, G.storyDuel.onWin, G.storyDuel.onAbort);
-      else if(G.challenge.active) openScribeChallenge();
+      else if(G.challenge.active) openScribeChallenge(G.challenge.mode || 'challenge');
       else startMatchWithOpponent(G.opponent.id);
     }
   },
@@ -3215,20 +4255,70 @@ function closeOverlay(sel){
 }
 
 function closeAllDuelModals(){
-  ['#oppDetailOverlay', '#scribeChallengeOverlay', '#deckBuilderOverlay', '#shifumiOverlay',
-   '#drawChoiceOverlay', '#cardActionOverlay', '#effectChoiceOverlay', '#graveyardOverlay',
-   '#duelPauseOverlay', '#duelResultOverlay']
+  ['#oppDetailOverlay', '#scribeChallengeOverlay', '#deckBuilderOverlay', '#deckPreviewOverlay',
+   '#shifumiOverlay', '#drawChoiceOverlay', '#cardActionOverlay', '#effectChoiceOverlay',
+   '#graveyardOverlay', '#duelPauseOverlay', '#duelResultOverlay']
     .forEach(closeOverlay);
   closeInspector();
 }
 
-/* ---------- Compositeur de Deck (Budget d'Encre limité) ---------- */
+/* ---------- Compositeur de Deck (3 Emplacements + Budget d'Encre limité) ---------- */
 const dbState = {
+  activeSlot: 0,
+  slotName: 'Deck 1',
+  slots: [],
   draftIds: [],
   filter: 'all',
   toastTimer: null,
   itemRefs: new Map()
 };
+
+function syncDeckSlotTabsUi(){
+  const tabs = document.querySelectorAll('#dbSlotsBar .db-slot-tab');
+  tabs.forEach((tab, idx) => {
+    const slotIdx = Number(tab.dataset.slot ?? idx);
+    const slot = dbState.slots[slotIdx];
+    const active = slotIdx === dbState.activeSlot;
+    tab.textContent = slot?.name || `Deck ${slotIdx + 1}`;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+  const nameInput = $('#dbSlotNameInput');
+  if(nameInput && document.activeElement !== nameInput){
+    nameInput.value = dbState.slotName;
+  }
+}
+
+function loadActiveDeckSlotIntoBuilder(){
+  const info = getActiveDeckInfo();
+  dbState.activeSlot = info.activeSlot;
+  dbState.slotName = info.slotName;
+  dbState.slots = info.slots;
+  dbState.draftIds = [...info.ids];
+  syncDeckSlotTabsUi();
+}
+
+function switchDeckBuilderSlot(nextSlotIdx){
+  if(nextSlotIdx === dbState.activeSlot) return;
+  const curValid = validateDeckIds(dbState.draftIds);
+  if(curValid){
+    saveDeckSlot(dbState.activeSlot, curValid, $('#dbSlotNameInput')?.value ?? dbState.slotName);
+  }
+  const updated = setActiveDeckSlot(nextSlotIdx);
+  dbState.activeSlot = updated.activeSlot;
+  loadActiveDeckSlotIntoBuilder();
+  renderDeckBuilderCatalog();
+  updateDeckBadges();
+  const grid = $('#dbCatalogGrid');
+  if(grid) grid.scrollTop = 0;
+  showDbToast(
+    curValid
+      ? `${dbState.slotName} activé.`
+      : `Brouillon incomplet ignoré — ${dbState.slotName} chargé.`,
+    !curValid
+  );
+  tap();
+}
 
 function showDbToast(msg, isWarn = false){
   const el = $('#dbToast');
@@ -3422,7 +4512,7 @@ function renderDeckBuilderCatalog(){
 }
 
 function openDeckBuilder(){
-  dbState.draftIds = [...getPlayerDeckIds()];
+  loadActiveDeckSlotIntoBuilder();
   dbState.filter = 'all';
   document.querySelectorAll('#dbFilters .col-filter-btn').forEach(btn => {
     const active = btn.dataset.fam === 'all';
@@ -3442,9 +4532,112 @@ function closeDeckBuilder(){
   tap();
 }
 
+/* ---------- Aperçu du Deck sélectionné (Aléatoire / Spéciaux / Principal) ---------- */
+function formatPreviewCardFocus(card){
+  const aff = AFFINITES[card.affinite]?.nom || card.affinite;
+  const stats = card.categorie === 'monstre'
+    ? `ATK ${card.atk} · DEF ${card.def}`
+    : (CATS[card.categorie]?.nom || card.categorie);
+  const fx = card.effet?.txt || card.description || '';
+  return `<b>${card.symbole} ${card.nom}</b> (${aff} · Coût ${card.cout} · ${stats}) — ${fx}`;
+}
+
+function renderDeckPreviewModal(){
+  const info = getSelectedDuelDeckInfo();
+  const titleEl = $('#deckPreviewTitle');
+  const kanjiEl = $('#deckPreviewKanji');
+  const metaEl = $('#deckPreviewMeta');
+  const gridEl = $('#deckPreviewGrid');
+  const focusEl = $('#deckPreviewFocus');
+  const rerollBtn = $('#deckPreviewRerollBtn');
+
+  if(titleEl) titleEl.textContent = info.title;
+  if(kanjiEl) kanjiEl.textContent = info.kanji;
+  if(metaEl){
+    metaEl.textContent = `${info.stats.total} cartes · ${info.stats.rare} Rares · ${info.stats.epique} Épiques · ${info.stats.legendaire} Légendaires`;
+  }
+  if(rerollBtn){
+    rerollBtn.classList.toggle('hidden', info.mode !== 'random');
+  }
+  if(!gridEl) return;
+
+  const counts = {};
+  info.ids.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
+  const rarRank = { legendaire: 4, epique: 3, rare: 2, commune: 1 };
+  const uniqueCards = Object.keys(counts)
+    .map(getCardById)
+    .filter(Boolean)
+    .sort((a, b) => (rarRank[b.rarete] - rarRank[a.rarete]) || (b.cout - a.cout) || a.nom.localeCompare(b.nom));
+
+  gridEl.innerHTML = '';
+  gridEl.scrollTop = 0;
+
+  uniqueCards.forEach((card, idx) => {
+    const qty = counts[card.id] || 1;
+    const cell = document.createElement('div');
+    cell.setAttribute('role', 'button');
+    cell.tabIndex = 0;
+    cell.className = 'deck-preview-card' + (idx === 0 ? ' is-selected' : '');
+    const cardDom = buildCarte(card);
+    cell.appendChild(cardDom);
+    if(qty > 1){
+      const qtyBadge = document.createElement('span');
+      qtyBadge.className = 'deck-preview-qty';
+      qtyBadge.textContent = `×${qty}`;
+      cell.appendChild(qtyBadge);
+    }
+    const selectPreviewCard = () => {
+      gridEl.querySelectorAll('.deck-preview-card.is-selected').forEach(n => n.classList.remove('is-selected'));
+      cell.classList.add('is-selected');
+      if(focusEl) focusEl.innerHTML = formatPreviewCardFocus(card);
+      tap();
+    };
+    cell.addEventListener('click', selectPreviewCard);
+    cell.addEventListener('keydown', e => {
+      if(e.key === 'Enter' || e.key === ' '){
+        e.preventDefault();
+        selectPreviewCard();
+      }
+    });
+    gridEl.appendChild(cell);
+  });
+
+  if(focusEl){
+    focusEl.innerHTML = uniqueCards[0]
+      ? formatPreviewCardFocus(uniqueCards[0])
+      : 'Aucune carte dans ce deck.';
+  }
+}
+
+function openDeckPreviewModal(){
+  renderDeckPreviewModal();
+  openOverlay('#deckPreviewOverlay');
+  tap();
+}
+
+function closeDeckPreviewModal(){
+  closeOverlay('#deckPreviewOverlay');
+  tap();
+}
+
+function populateSpecialDeckSelect(selectSel){
+  const sel = $(selectSel);
+  if(!sel) return;
+  sel.innerHTML = '';
+  SPECIAL_DECKS.forEach(spec => {
+    const opt = document.createElement('option');
+    opt.value = spec.id;
+    opt.textContent = `${spec.kanji} ${spec.name}`;
+    sel.appendChild(opt);
+  });
+  sel.value = duelDeckState.specialId;
+}
+
 /* ---------- Mise en route ---------- */
 export function initDuel(){
   renderLobby();
+  populateSpecialDeckSelect('#lobbySpecialSelect');
+  populateSpecialDeckSelect('#trialSpecialSelect');
   updateDeckBadges();
   onProgressChange(updateDeckBadges);
 
@@ -3458,8 +4651,58 @@ export function initDuel(){
   $('#openDeckBuilderBtn')?.addEventListener('click', openDeckBuilder);
   $('#challengeDeckBtn')?.addEventListener('click', openDeckBuilder);
 
-  /* Compositeur de Deck */
+  /* Sélecteur de deck Duel & Épreuves (Mon Deck · Aléatoire · Spéciaux) */
+  document.querySelectorAll('#lobbyDeckBar .deck-mode-tab, #trialDeckBar .deck-mode-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      setDuelDeckMode(tab.dataset.deckMode);
+      tap();
+    });
+  });
+  $('#lobbySpecialSelect')?.addEventListener('change', e => {
+    setSpecialDeckId(e.target.value);
+    tap();
+  });
+  $('#trialSpecialSelect')?.addEventListener('change', e => {
+    setSpecialDeckId(e.target.value);
+    tap();
+  });
+  $('#lobbyDeckRerollBtn')?.addEventListener('click', () => rerollRandomDeck(true));
+  $('#trialDeckRerollBtn')?.addEventListener('click', () => rerollRandomDeck(true));
+  $('#lobbyDeckPreviewBtn')?.addEventListener('click', openDeckPreviewModal);
+  $('#trialDeckPreviewBtn')?.addEventListener('click', openDeckPreviewModal);
+
+  /* Modale Aperçu de Deck */
+  $('#deckPreviewCloseBtn')?.addEventListener('click', closeDeckPreviewModal);
+  $('#deckPreviewDoneBtn')?.addEventListener('click', closeDeckPreviewModal);
+  $('#deckPreviewRerollBtn')?.addEventListener('click', () => rerollRandomDeck(true));
+  $('#deckPreviewOverlay')?.addEventListener('click', e => {
+    if(e.target === $('#deckPreviewOverlay')) closeDeckPreviewModal();
+  });
+
+  /* Compositeur de Deck (3 emplacements) */
   $('#dbCloseBtn')?.addEventListener('click', closeDeckBuilder);
+  document.querySelectorAll('#dbSlotsBar .db-slot-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      switchDeckBuilderSlot(Number(tab.dataset.slot));
+    });
+  });
+  const slotNameInput = $('#dbSlotNameInput');
+  if(slotNameInput){
+    slotNameInput.addEventListener('input', () => {
+      const val = slotNameInput.value.trim();
+      const label = val || `Deck ${dbState.activeSlot + 1}`;
+      dbState.slotName = label;
+      const tab = document.querySelector(`#dbSlotsBar .db-slot-tab[data-slot="${dbState.activeSlot}"]`);
+      if(tab) tab.textContent = label;
+    });
+    slotNameInput.addEventListener('change', () => {
+      const updated = renameDeckSlot(dbState.activeSlot, slotNameInput.value);
+      dbState.slots = updated.slots;
+      dbState.slotName = updated.slots[dbState.activeSlot]?.name || `Deck ${dbState.activeSlot + 1}`;
+      syncDeckSlotTabsUi();
+      updateDeckBadges();
+    });
+  }
   $('#dbResetBtn')?.addEventListener('click', () => {
     dbState.draftIds = getDefaultDeckIds();
     tap();
@@ -3472,7 +4715,7 @@ export function initDuel(){
       showDbToast(`Il faut ${DECK_MIN_CARDS} à ${DECK_MAX_CARDS} cartes (max ${DECK_INK_LIMIT} Encre).`, true);
       return;
     }
-    saveCustomDeckIds(valid);
+    saveDeckSlot(dbState.activeSlot, valid, $('#dbSlotNameInput')?.value);
     updateDeckBadges();
     cardSummon();
     closeOverlay('#deckBuilderOverlay');
@@ -3573,11 +4816,29 @@ export function initDuel(){
     }
   });
 
-  /* Défi du Scribe (briefing 3 duels) */
+  /* Hub Épreuves du Scribe (Défi 3 Duels · Duel Blitz · Survie Infinie) */
+  document.querySelectorAll('#trialTabs .trial-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      setTrialHubMode(tab.dataset.trial);
+      tap();
+    });
+  });
   $('#challengeBackBtn')?.addEventListener('click', () => { closeOverlay('#scribeChallengeOverlay'); closeDuel(); });
   $('#challengeStartBtn')?.addEventListener('click', () => {
-    if(!G.challenge.active || !G.challenge.roster.length) return;
-    startMatchWithOpponent(G.challenge.roster[G.challenge.round].id, { keepChallenge: true });
+    if(!G.challenge.active) return;
+    const deckInfo = getSelectedDuelDeckInfo();
+    G.challenge.runDeckIds = [...deckInfo.ids];
+    G.challenge.runDeckLabel = deckInfo.mode !== 'main' ? deckInfo.shortLabel : '';
+    const mode = G.challenge.mode || 'challenge';
+    if(mode === 'blitz'){
+      const opp = G.challenge.blitzOpp || pickBlitzOpponent();
+      startMatchWithOpponent(opp.id, { keepChallenge: true });
+    } else if(mode === 'survival'){
+      const opp = G.challenge.survivalOpp || pickSurvivalOpponent(0);
+      startMatchWithOpponent(opp.id, { keepChallenge: true });
+    } else if(G.challenge.roster.length){
+      startMatchWithOpponent(G.challenge.roster[G.challenge.round].id, { keepChallenge: true });
+    }
   });
 
   /* Résultat */
@@ -3606,11 +4867,15 @@ export function initDuel(){
       }
     } else if(G.challenge.active){
       const wonLast = G.enemy && G.enemy.hp <= 0;
-      if(wonLast && G.challenge.round < 2){
+      const mode = G.challenge.mode || 'challenge';
+      if(mode === 'survival' && wonLast && G.challenge.survivalOpp){
+        G.challenge.round += 1;
+        startMatchWithOpponent(G.challenge.survivalOpp.id, { keepChallenge: true });
+      } else if(mode === 'challenge' && wonLast && G.challenge.round < 2){
         G.challenge.round += 1;
         startMatchWithOpponent(G.challenge.roster[G.challenge.round].id, { keepChallenge: true });
       } else {
-        openScribeChallenge();
+        openScribeChallenge(mode);
       }
     } else {
       startMatchWithOpponent(G.opponent.id);
@@ -3630,14 +4895,17 @@ export function initDuel(){
 export function openDuel(){
   G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
   G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
-  G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+  G.arenaEvent = DEFAULT_ARENA_EVENT_STATE();
+  G.modeConfig = DEFAULT_MODE_CONFIG();
+  G.challenge = DEFAULT_CHALLENGE_STATE();
+  hideArenaEventToast();
   showLobby();
   const s = $('#scr6');
   s.classList.remove('gone'); s.classList.add('live');
   whoosh(.08); tap();
 }
 
-export function openScribeChallenge(){
+export function openScribeChallenge(mode = 'challenge'){
   duelGen++;
   G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
   G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
@@ -3648,13 +4916,25 @@ export function openScribeChallenge(){
   G.targetMode = null;
   G.selectedAttackerSlot = null;
   G.fieldSeal = null;
+  G.arenaEvent = DEFAULT_ARENA_EVENT_STATE();
+  hideArenaEventToast();
+  const cleanMode = (mode === 'blitz' || mode === 'survival') ? mode : 'challenge';
+  G.modeConfig = cleanMode === 'blitz'
+    ? { maxHp: BLITZ_PV, startInk: BLITZ_INK_START, aiDelayMs: 420 }
+    : DEFAULT_MODE_CONFIG();
   G.challenge = {
     active: true,
+    mode: cleanMode,
     round: 0,
+    streak: 0,
     roster: rollScribeChallengeRoster(),
-    playerHp: PV_JOUEUR
+    blitzOpp: pickBlitzOpponent(),
+    survivalOpp: pickSurvivalOpponent(0),
+    playerHp: cleanMode === 'blitz' ? BLITZ_PV : PV_JOUEUR,
+    runDeckIds: null,
+    runDeckLabel: ''
   };
-  resetHpVisuals(PV_JOUEUR);
+  resetHpVisuals(G.challenge.playerHp);
   closeAllDuelModals();
   updateDeckBadges();
   $('#duelLobby').classList.add('hidden');
@@ -3669,7 +4949,8 @@ export function openScribeChallenge(){
 
 export function openStoryFreeDuel(oppId, meta = {}, onWin, onAbort){
   duelGen++;
-  G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+  G.modeConfig = DEFAULT_MODE_CONFIG();
+  G.challenge = DEFAULT_CHALLENGE_STATE();
   G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
   G.storyDuel = {
     active: true,
@@ -3688,7 +4969,8 @@ export function openStoryFreeDuel(oppId, meta = {}, onWin, onAbort){
 
 export function openStoryTutorialDuel(onWin, onAbort){
   duelGen++;
-  G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+  G.modeConfig = DEFAULT_MODE_CONFIG();
+  G.challenge = DEFAULT_CHALLENGE_STATE();
   G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
   G.tutorial = {
     active: true,
@@ -3703,6 +4985,8 @@ export function openStoryTutorialDuel(onWin, onAbort){
   G.targetMode = null;
   G.selectedAttackerSlot = null;
   G.fieldSeal = null;
+  G.arenaEvent = DEFAULT_ARENA_EVENT_STATE();
+  hideArenaEventToast();
 
   G.player = makeSideState('Yori (Scribe)', TUT_PLAYER_DECK, true);
   G.player.hand = TUT_PLAYER_HAND.map(createCardInstance);
@@ -3737,9 +5021,12 @@ export function closeDuel(suppressMenuMusic = false){
     : (G.storyDuel.active ? G.storyDuel.onAbort : null);
   G.busyCombat = false;
   G.paused = false;
-  G.challenge = { active: false, round: 0, roster: [], playerHp: PV_JOUEUR };
+  G.arenaEvent = DEFAULT_ARENA_EVENT_STATE();
+  G.modeConfig = DEFAULT_MODE_CONFIG();
+  G.challenge = DEFAULT_CHALLENGE_STATE();
   G.tutorial = { active: false, step: 0, onWin: null, onAbort: null };
   G.storyDuel = { active: false, oppId: null, pauseSub: '', winTitle: '', winDesc: '', winBtnLabel: '', onWin: null, onAbort: null };
+  hideArenaEventToast();
   $('#naruTutorialBubble')?.classList.add('hidden');
   resetHpVisuals();
   closeAllDuelModals();
@@ -3755,6 +5042,10 @@ export function closeDuel(suppressMenuMusic = false){
 export function isDuelOpen(){ return !$('#scr6').classList.contains('gone'); }
 
 export function handleDuelEscape(){
+  if($('#deckPreviewOverlay')?.classList.contains('open')){
+    closeDeckPreviewModal();
+    return;
+  }
   if($('#deckBuilderOverlay')?.classList.contains('open')){
     closeDeckBuilder();
     return;

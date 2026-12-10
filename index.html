@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#050409">
-<meta name="description" content="YORI — L'Héritage : jeu de cartes tactique japonais jouable hors-ligne face à 10 adversaires.">
+<meta name="description" content="YORI — L'Héritage : jeu de cartes tactique japonais face à 12 adversaires.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -173,7 +173,7 @@
       </button>
     </nav>
     <div class="m-foot-wrap">
-      <button type="button" id="pwaInstallBtn" class="pwa-install-btn hidden" aria-label="Installer l'application hors-ligne">
+      <button type="button" id="pwaInstallBtn" class="pwa-install-btn hidden" aria-label="Installer l'application">
         <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Installer l’application</span>
       </button>
@@ -233,6 +233,27 @@
           <span id="lobbyDeckBadge">Mon Deck · 20c</span>
         </button>
       </header>
+      <div class="deck-mode-bar" id="lobbyDeckBar">
+        <div class="deck-mode-tabs" role="tablist" aria-label="Choix du deck pour les duels">
+          <button type="button" class="deck-mode-tab active" data-deck-mode="main" role="tab" aria-selected="true">Mon Deck</button>
+          <button type="button" class="deck-mode-tab" data-deck-mode="random" role="tab" aria-selected="false">Aléatoire</button>
+          <button type="button" class="deck-mode-tab" data-deck-mode="special" role="tab" aria-selected="false">Spéciaux</button>
+        </div>
+        <div class="deck-mode-sub">
+          <select class="deck-special-select hidden" id="lobbySpecialSelect" aria-label="Choisir un deck spécial"></select>
+          <span class="deck-mode-meta" id="lobbyDeckMeta">Deck 1 · 20 cartes · 39/50</span>
+          <div class="deck-mode-actions">
+            <button type="button" class="deck-mini-btn hidden" id="lobbyDeckRerollBtn" aria-label="Nouveau tirage aléatoire">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Tirage</span>
+            </button>
+            <button type="button" class="deck-mini-btn" id="lobbyDeckPreviewBtn" aria-label="Voir les cartes du deck sélectionné">
+              <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>
+              <span>Voir</span>
+            </button>
+          </div>
+        </div>
+      </div>
       <div class="lobby-center">
         <div class="opp-grid" id="opponentGrid"></div>
       </div>
@@ -252,7 +273,7 @@
         <div class="opp-detail-head">
           <div class="opp-detail-badges">
             <span class="opp-detail-diff" id="oppDetailDiff"></span>
-            <span class="opp-detail-decktag">Deck · 20 cartes</span>
+            <span class="opp-detail-meta">Deck adverse · 20 cartes <span aria-hidden="true">·</span> <b id="oppDetailYourDeck">Votre deck : Mon Deck</b></span>
           </div>
           <h2 class="opp-detail-name" id="oppDetailName"></h2>
           <div class="opp-detail-role" id="oppDetailTitle"></div>
@@ -435,7 +456,16 @@
         </div>
       </aside>
 
-      <!-- Canvas particules d'impact + popups de dégâts -->
+      <!-- Événement d'arène + voile coup de grâce + canvas particules d'impact + popups de dégâts -->
+      <div id="arenaEventToast" class="arena-event-toast" role="status" aria-live="polite" aria-hidden="true">
+        <span class="arena-event-seal" id="arenaEventKanji">雨</span>
+        <div class="arena-event-body">
+          <span class="arena-event-kicker">Caprice des Dieux</span>
+          <strong class="arena-event-title" id="arenaEventTitle"></strong>
+          <span class="arena-event-desc" id="arenaEventDesc"></span>
+        </div>
+      </div>
+      <div id="arenaFinisherFlash" class="arena-finisher-flash" aria-hidden="true"></div>
       <canvas id="arenaFx" class="arena-fx"></canvas>
       <div id="fxPopups" class="fx-popups"></div>
 
@@ -595,22 +625,77 @@
       </div>
     </div>
 
-    <!-- ====== OVERLAY BRIEFING DÉFI DU SCRIBE (3 DUELS ENCHAÎNÉS) ====== -->
+    <!-- ====== OVERLAY HUB ÉPREUVES DU SCRIBE (DÉFI, BLITZ, SURVIE) ====== -->
     <div id="scribeChallengeOverlay" class="duel-pause" aria-hidden="true">
       <div class="pause-panel challenge-panel">
         <div class="pause-k">試練</div>
-        <h2 class="pause-title">Défi du Scribe</h2>
-        <p class="pause-desc">Enchaînez <b>3 duels aléatoires</b> à difficulté croissante avec un seul capital de <b>8000 PV</b>.</p>
+        <h2 class="pause-title" id="trialTitle">Épreuves du Scribe</h2>
+        <div class="trial-tabs" id="trialTabs" role="tablist" aria-label="Choisir une épreuve">
+          <button type="button" class="trial-tab active" data-trial="challenge" role="tab" aria-selected="true">Défi 3 Duels</button>
+          <button type="button" class="trial-tab" data-trial="blitz" role="tab" aria-selected="false">Duel Blitz</button>
+          <button type="button" class="trial-tab" data-trial="survival" role="tab" aria-selected="false">Survie Infinie</button>
+        </div>
+        <p class="pause-desc trial-desc" id="trialDesc">Enchaînez <b>3 duels aléatoires</b> à difficulté croissante avec un seul capital de <b>8000 PV</b>.</p>
+        <div class="trial-record hidden" id="trialRecordRow">
+          <span>Meilleure série</span>
+          <b id="trialBestStreak">0 victoire</b>
+        </div>
         <div class="challenge-roster" id="challengeRoster"></div>
+        <div class="deck-mode-bar is-trial" id="trialDeckBar">
+          <div class="deck-mode-tabs" role="tablist" aria-label="Choix du deck pour les épreuves">
+            <button type="button" class="deck-mode-tab active" data-deck-mode="main" role="tab" aria-selected="true">Mon Deck</button>
+            <button type="button" class="deck-mode-tab" data-deck-mode="random" role="tab" aria-selected="false">Aléatoire</button>
+            <button type="button" class="deck-mode-tab" data-deck-mode="special" role="tab" aria-selected="false">Spéciaux</button>
+          </div>
+          <div class="deck-mode-sub">
+            <select class="deck-special-select hidden" id="trialSpecialSelect" aria-label="Choisir un deck spécial pour l’épreuve"></select>
+            <span class="deck-mode-meta" id="trialDeckMeta">Deck 1 · 20 cartes · 39/50</span>
+            <div class="deck-mode-actions">
+              <button type="button" class="deck-mini-btn hidden" id="trialDeckRerollBtn" aria-label="Nouveau tirage aléatoire">
+                <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Tirage</span>
+              </button>
+              <button type="button" class="deck-mini-btn" id="trialDeckPreviewBtn" aria-label="Voir les cartes du deck sélectionné">
+                <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>
+                <span>Voir</span>
+              </button>
+            </div>
+          </div>
+        </div>
         <div class="pause-confirm-btns challenge-btns">
           <button type="button" class="pause-act" id="challengeBackBtn">Retour</button>
-          <button type="button" class="pause-act" id="challengeDeckBtn">Mon Deck</button>
+          <button type="button" class="pause-act" id="challengeDeckBtn">Éditer Deck</button>
           <button type="button" class="pause-act primary" id="challengeStartBtn">Lancer le Défi</button>
         </div>
       </div>
     </div>
 
-    <!-- ====== OVERLAY COMPOSITION DU DECK (LIMITE D'ENCRE) ====== -->
+    <!-- ====== OVERLAY APERÇU DU DECK (ALÉATOIRE / SPÉCIAUX / PRINCIPAL) ====== -->
+    <div id="deckPreviewOverlay" class="duel-pause" aria-hidden="true">
+      <div class="pause-panel deck-preview-panel">
+        <div class="deck-preview-head">
+          <span class="pause-k" id="deckPreviewKanji">札</span>
+          <div class="deck-preview-titles">
+            <h2 class="pause-title" id="deckPreviewTitle">Aperçu du Deck</h2>
+            <p class="deck-preview-meta" id="deckPreviewMeta">20 cartes · Rares &amp; Spéciales</p>
+          </div>
+          <button type="button" class="cv-close deck-preview-close" id="deckPreviewCloseBtn" aria-label="Fermer l’aperçu">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="deck-preview-grid" id="deckPreviewGrid"></div>
+        <div class="deck-preview-focus" id="deckPreviewFocus">Touchez une carte pour lire son effet détaillé.</div>
+        <div class="pause-confirm-btns deck-preview-actions">
+          <button type="button" class="pause-act hidden" id="deckPreviewRerollBtn">
+            <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Nouveau tirage</span>
+          </button>
+          <button type="button" class="pause-act primary" id="deckPreviewDoneBtn">Fermer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== OVERLAY COMPOSITION DU DECK (3 EMPLACEMENTS + LIMITE D'ENCRE) ====== -->
     <div id="deckBuilderOverlay" class="duel-pause deck-builder-overlay" aria-hidden="true">
       <div class="db-panel">
         <header class="db-head">
@@ -619,10 +704,19 @@
           </button>
           <div class="db-title-wrap">
             <span class="db-kanji">編成</span>
-            <h2 class="db-title">Mon Deck</h2>
+            <h2 class="db-title">Mes Decks</h2>
           </div>
           <button type="button" class="pause-act primary db-save-btn" id="dbSaveBtn">Valider</button>
         </header>
+
+        <div class="db-slots-row">
+          <div class="db-slots-bar" id="dbSlotsBar" role="tablist" aria-label="Emplacements de deck sauvegardés">
+            <button type="button" class="db-slot-tab active" data-slot="0" role="tab" aria-selected="true">Deck 1</button>
+            <button type="button" class="db-slot-tab" data-slot="1" role="tab" aria-selected="false">Deck 2</button>
+            <button type="button" class="db-slot-tab" data-slot="2" role="tab" aria-selected="false">Deck 3</button>
+          </div>
+          <input type="text" id="dbSlotNameInput" class="db-slot-name-input" maxlength="14" value="Deck 1" placeholder="Nom du deck" aria-label="Nom de l'emplacement actif">
+        </div>
 
         <div class="db-budget">
           <div class="db-budget-top">
@@ -699,8 +793,9 @@
         <div class="story-map-vignette"></div>
 
         <svg class="story-map-links" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
-          <path id="mapPath12" class="map-link-glow" d="M 190 275 Q 345 145 500 175" />
-          <path id="mapPath23" class="map-link-locked" d="M 500 175 Q 665 190 815 265" />
+          <path id="mapPath12" class="map-link-glow" d="M 150 278 Q 265 150 380 163" />
+          <path id="mapPath23" class="map-link-locked" d="M 380 163 Q 500 180 620 278" />
+          <path id="mapPath34" class="map-link-locked" d="M 620 278 Q 735 160 850 163" />
         </svg>
 
         <div class="story-map-nodes" id="storyMapNodes">
@@ -723,6 +818,13 @@
             <span class="map-node-title">Voix vers les Dieux</span>
             <span class="map-node-sub">Duel Libre · Hypatie</span>
             <span class="map-node-state" id="mapStateCh3">Scellé</span>
+          </button>
+
+          <button type="button" class="map-node node-ch4 is-locked" data-ch="4" aria-disabled="true">
+            <span class="map-node-seal">第四章</span>
+            <span class="map-node-title">Le Pacte d’Alchimie &amp; de Givre</span>
+            <span class="map-node-sub">Duel Libre · Dame Akane</span>
+            <span class="map-node-state" id="mapStateCh4">Scellé</span>
           </button>
         </div>
       </div>
@@ -824,7 +926,7 @@
       </button>
       <div class="settings-k">設定</div>
       <h2 class="settings-title">Paramètres Audio</h2>
-      <p class="settings-sub">Réglez la bande-son et les effets, ou déposez vos pistes Google Flow Music dans <code>/src/assets/audio/</code>.</p>
+      <p class="settings-sub">Réglez le volume de la bande-son et des effets sonores libres de droits (CC0) intégrés au jeu.</p>
 
       <div class="settings-controls">
         <label class="set-row">
@@ -842,7 +944,7 @@
         </div>
       </div>
 
-      <div class="settings-tracks-head">Pistes par écran (Google Flow Music)</div>
+      <div class="settings-tracks-head">Pistes musicales par écran</div>
       <div class="settings-tracks" id="settingsTracksList"></div>
     </div>
   </div>
@@ -922,11 +1024,7 @@
     </div>
   </div>
 
-  <!-- ====== INDICATEUR HORS-LIGNE & MODALE iOS PWA ====== -->
-  <div id="offlineBadge" class="offline-badge hidden" role="status" aria-live="polite">
-    <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l20 20M16.7 16.7H7a4.5 4.5 0 0 1-.4-8.98A6 6 0 0 1 17.5 9.2a4 4 0 0 1 3 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>Mode hors-ligne</span>
-  </div>
+  <!-- ====== MODALE iOS PWA ====== -->
 
   <div id="pwaIosModal" class="pwa-ios-modal" aria-hidden="true">
     <div class="pwa-ios-card">

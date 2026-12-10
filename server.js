@@ -7,12 +7,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-const TRACK_KEYS = ['intro', 'title', 'menu', 'collection', 'lobby', 'duel', 'boss', 'victory', 'defeat'];
+const TRACK_KEYS = ['intro', 'title', 'menu', 'collection', 'story', 'lobby', 'duel', 'boss', 'victory', 'defeat'];
 const AUDIO_EXTS = ['.mp3', '.wav', '.ogg', '.m4a', '.webm'];
 
 function scanLocalTracks(){
   const dir = path.join(__dirname, 'src', 'assets', 'audio');
   const tracks = {};
+  const sfx = {};
   if(fs.existsSync(dir)){
     const files = fs.readdirSync(dir);
     for(const key of TRACK_KEYS){
@@ -22,8 +23,18 @@ function scanLocalTracks(){
       });
       if(match) tracks[key] = `/src/assets/audio/${match}`;
     }
+    const sfxDir = path.join(dir, 'sfx');
+    if(fs.existsSync(sfxDir)){
+      for(const f of fs.readdirSync(sfxDir)){
+        const ext = AUDIO_EXTS.find(e => f.toLowerCase().endsWith(e));
+        if(ext){
+          const key = f.slice(0, f.length - ext.length);
+          sfx[key] = `/src/assets/audio/sfx/${f}`;
+        }
+      }
+    }
   }
-  return { tracks };
+  return { tracks, sfx };
 }
 
 app.get('/src/assets/audio/tracks.json', (_req, res) => {

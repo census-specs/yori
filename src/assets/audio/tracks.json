@@ -1,3 +1,32 @@
 {
-  "tracks": {}
+  "tracks": {
+    "intro": "/src/assets/audio/intro.mp3",
+    "title": "/src/assets/audio/title.mp3",
+    "menu": "/src/assets/audio/menu.mp3",
+    "collection": "/src/assets/audio/collection.mp3",
+    "story": "/src/assets/audio/story.mp3",
+    "lobby": "/src/assets/audio/lobby.mp3",
+    "duel": "/src/assets/audio/duel.mp3",
+    "boss": "/src/assets/audio/boss.mp3",
+    "victory": "/src/assets/audio/victory.mp3",
+    "defeat": "/src/assets/audio/defeat.mp3"
+  },
+  "sfx": {
+    "tick": "/src/assets/audio/sfx/tick.mp3",
+    "tap": "/src/assets/audio/sfx/tap.mp3",
+    "whoosh": "/src/assets/audio/sfx/whoosh.mp3",
+    "bell": "/src/assets/audio/sfx/bell.mp3",
+    "summon": "/src/assets/audio/sfx/summon.mp3",
+    "ascension": "/src/assets/audio/sfx/ascension.mp3",
+    "burn": "/src/assets/audio/sfx/burn.mp3",
+    "ice": "/src/assets/audio/sfx/ice.mp3",
+    "seal": "/src/assets/audio/sfx/seal.mp3",
+    "regen": "/src/assets/audio/sfx/regen.mp3",
+    "hit": "/src/assets/audio/sfx/hit.mp3",
+    "crit": "/src/assets/audio/sfx/crit.mp3",
+    "shifumi_beat": "/src/assets/audio/sfx/shifumi_beat.mp3",
+    "shifumi_final": "/src/assets/audio/sfx/shifumi_final.mp3",
+    "destroy": "/src/assets/audio/sfx/destroy.mp3",
+    "shuffle": "/src/assets/audio/sfx/shuffle.mp3"
+  }
 }

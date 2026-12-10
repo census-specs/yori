@@ -265,6 +265,18 @@
   place-items:center;
 }
 .story-narrator-icon svg{ width:100%; height:100% }
+.story-kanji-portrait{
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  font-family:var(--kanji);
+  font-size:2.45rem;
+  line-height:1;
+  color:var(--spk-accent, #fbbf24);
+  background:radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--spk-accent, #fbbf24) 24%, transparent), rgba(9,9,14,.96) 78%);
+  text-shadow:0 0 14px color-mix(in srgb, var(--spk-accent, #fbbf24) 68%, transparent);
+}
 
 .story-dialogue-body{
   display:flex;
@@ -575,9 +587,9 @@
 .map-node{
   position:absolute;
   transform:translate(-50%, -50%);
-  width:min(14.5rem, 29vw);
-  min-width:10.5rem;
-  padding:.62rem .78rem;
+  width:min(12.8rem, 21vw);
+  min-width:9.2rem;
+  padding:.56rem .7rem;
   border-radius:.55rem;
   background:linear-gradient(155deg, rgba(16,15,22,.94), rgba(7,7,11,.97));
   border:2px solid rgba(245,242,234,.78);
@@ -591,9 +603,10 @@
   cursor:pointer;
   transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-.map-node.node-ch1{ left:19%; top:62% }
-.map-node.node-ch2{ left:50%; top:39% }
-.map-node.node-ch3{ left:81%; top:60% }
+.map-node.node-ch1{ left:15%; top:63% }
+.map-node.node-ch2{ left:38%; top:37% }
+.map-node.node-ch3{ left:62%; top:63% }
+.map-node.node-ch4{ left:85%; top:37% }
 .map-node:not(.is-locked):hover{
   transform:translate(-50%, -54%);
   border-color:#fde047;
@@ -775,8 +788,8 @@
     display:flex;
     flex-direction:column;
     justify-content:center;
-    gap:.48rem;
-    padding:.6rem .75rem;
+    gap:.36rem;
+    padding:.45rem .65rem;
     height:100%;
   }
   .map-node{
@@ -785,8 +798,11 @@
     top:auto !important;
     transform:none !important;
     width:100%;
-    padding:.5rem .72rem;
+    padding:.4rem .68rem;
+    gap:.1rem;
   }
+  .map-node-sub{ font-size:.69rem }
+  .map-node-state{ margin-top:.1rem }
   .map-node:not(.is-locked):hover{ transform:translateY(-2px) }
   .story-map-detail{
     grid-template-columns:1fr;

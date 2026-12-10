@@ -14,8 +14,13 @@ let acv = null, acx = null, aW = 0, aH = 0;
 const sparks = [];
 const shockwaves = [];
 const slashes = [];
+const seals = [];
+const convergers = [];
+const pillars = [];
+const finisherSlashes = [];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function resize(){
   W = innerWidth; H = innerHeight;
@@ -49,6 +54,19 @@ function resizeArenaFx(){
   acx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 
+function getArenaCenter(targetEl){
+  if(!acv || !targetEl) return null;
+  if(!aW || !aH) resizeArenaFx();
+  const boardRect = acv.getBoundingClientRect();
+  const elRect = targetEl.getBoundingClientRect();
+  return {
+    x: elRect.left - boardRect.left + elRect.width / 2,
+    y: elRect.top - boardRect.top + elRect.height / 2,
+    w: elRect.width,
+    h: elRect.height
+  };
+}
+
 function mkEmber(pow){
   return {
     x: W/2 + (Math.random()-.5)*10*vm,
@@ -68,18 +86,15 @@ export function spawnBurst(){
 
 /* Gerbe de particules sur le plateau aux coordonnées d'un élément DOM */
 export function spawnArenaImpact(targetEl, color = '#fbbf24', count = 24){
-  if(!acv || !targetEl) return;
-  if(!aW || !aH) resizeArenaFx();
-  const boardRect = acv.getBoundingClientRect();
-  const elRect = targetEl.getBoundingClientRect();
-  const ox = elRect.left - boardRect.left + elRect.width / 2;
-  const oy = elRect.top - boardRect.top + elRect.height / 2;
+  if(prefersReducedMotion()) return;
+  const c = getArenaCenter(targetEl);
+  if(!c) return;
 
   for(let i = 0; i < count; i++){
     const ang = Math.random() * Math.PI * 2;
     const spd = 85 + Math.random() * 240;
     sparks.push({
-      x: ox, y: oy,
+      x: c.x, y: c.y,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd - 35,
       r: 2.2 + Math.random() * 3.8,
@@ -92,19 +107,129 @@ export function spawnArenaImpact(targetEl, color = '#fbbf24', count = 24){
 
 /* Onde de choc concentrique à l'emplacement d'une carte ou d'un avatar */
 export function spawnShockwave(targetEl, color = '#fbbf24', maxR = 88){
-  if(!acv || !targetEl) return;
-  if(!aW || !aH) resizeArenaFx();
-  const boardRect = acv.getBoundingClientRect();
-  const elRect = targetEl.getBoundingClientRect();
-  const ox = elRect.left - boardRect.left + elRect.width / 2;
-  const oy = elRect.top - boardRect.top + elRect.height / 2;
+  if(prefersReducedMotion()) return;
+  const c = getArenaCenter(targetEl);
+  if(!c) return;
 
-  shockwaves.push({ x: ox, y: oy, maxR, life: 0, max: 0.44, color, lw: 4.5 });
-  shockwaves.push({ x: ox, y: oy, maxR: maxR * 0.68, life: -0.05, max: 0.38, color: '#ffffff', lw: 2.5 });
+  shockwaves.push({ x: c.x, y: c.y, maxR, life: 0, max: 0.44, color, lw: 4.5 });
+  shockwaves.push({ x: c.x, y: c.y, maxR: maxR * 0.68, life: -0.05, max: 0.38, color: '#ffffff', lw: 2.5 });
+}
+
+/* Cercle d'invocation calligraphique à l'apparition d'un monstre */
+export function spawnSummonSeal(targetEl, color = '#fbbf24'){
+  if(prefersReducedMotion()) return;
+  const c = getArenaCenter(targetEl);
+  if(!c) return;
+  const r = Math.max(36, Math.min(62, c.w * 0.62));
+  seals.push({
+    x: c.x, y: c.y, r,
+    rot: -Math.PI * 0.65 + Math.random() * 0.4,
+    life: 0, max: 0.34,
+    color
+  });
+  for(let i = 0; i < 12; i++){
+    const ang = (i / 12) * Math.PI * 2;
+    sparks.push({
+      x: c.x + Math.cos(ang) * (r * 0.85),
+      y: c.y + Math.sin(ang) * (r * 0.85),
+      vx: Math.cos(ang) * 70,
+      vy: Math.sin(ang) * 70 - 25,
+      r: 2.1 + Math.random() * 2.2,
+      life: 0,
+      max: 0.32,
+      color: i % 3 === 0 ? '#ffffff' : color
+    });
+  }
+}
+
+/* Phase 1 d'Ascension : particules dorées du sacrifice convergeant vers la cible */
+export function spawnAscensionConvergence(fromEl, toEl, color = '#fbbf24'){
+  if(prefersReducedMotion()) return;
+  const fc = getArenaCenter(fromEl);
+  const tc = getArenaCenter(toEl || fromEl);
+  if(!fc || !tc) return;
+
+  const sameSpot = Math.hypot(fc.x - tc.x, fc.y - tc.y) < 12;
+  for(let i = 0; i < 24; i++){
+    const ang = (i / 24) * Math.PI * 2 + Math.random() * 0.25;
+    const radius = sameSpot ? (44 + Math.random() * 34) : (12 + Math.random() * 28);
+    const sx = fc.x + Math.cos(ang) * radius;
+    const sy = fc.y + Math.sin(ang) * radius;
+    convergers.push({
+      sx, sy,
+      tx: tc.x, ty: tc.y,
+      cx: (sx + tc.x) / 2 + Math.cos(ang + 1.4) * 32,
+      cy: (sy + tc.y) / 2 + Math.sin(ang + 1.4) * 32 - 22,
+      r: 2.4 + Math.random() * 2.6,
+      life: -(i % 6) * 0.015,
+      max: 0.26 + Math.random() * 0.08,
+      color: i % 3 === 0 ? '#fef08a' : color
+    });
+  }
+}
+
+/* Phase 2 d'Ascension : pilier vertical de lumière dorée et éclats ascendants */
+export function spawnAscensionPillar(targetEl, color = '#fbbf24'){
+  if(prefersReducedMotion()) return;
+  const c = getArenaCenter(targetEl);
+  if(!c) return;
+  pillars.push({ x: c.x, y: c.y, w: Math.max(44, c.w * 0.78), life: 0, max: 0.48, color });
+  shockwaves.push({ x: c.x, y: c.y, maxR: 112, life: 0, max: 0.5, color, lw: 5 });
+  shockwaves.push({ x: c.x, y: c.y, maxR: 78, life: -0.06, max: 0.42, color: '#fef08a', lw: 3 });
+
+  for(let i = 0; i < 28; i++){
+    sparks.push({
+      x: c.x + (Math.random() - 0.5) * c.w * 0.7,
+      y: c.y + c.h * 0.35,
+      vx: (Math.random() - 0.5) * 65,
+      vy: -(160 + Math.random() * 240),
+      r: 2.2 + Math.random() * 3.4,
+      life: 0,
+      max: 0.42 + Math.random() * 0.28,
+      color: i % 2 === 0 ? '#fef08a' : color
+    });
+  }
+}
+
+/* Coup de Grâce : large entaille calligraphique or & encre sur la cible fatale */
+export function spawnFinisherSlash(targetEl, color = '#fbbf24'){
+  if(prefersReducedMotion()) return;
+  const c = getArenaCenter(targetEl);
+  const cxPos = c ? c.x : aW * 0.5;
+  const cyPos = c ? c.y : aH * 0.25;
+  const span = Math.max(240, Math.min(aW * 0.85, 520));
+
+  finisherSlashes.push({
+    x1: cxPos - span * 0.48,
+    y1: cyPos + span * 0.26,
+    x2: cxPos + span * 0.48,
+    y2: cyPos - span * 0.26,
+    life: 0,
+    max: 0.58,
+    color
+  });
+  shockwaves.push({ x: cxPos, y: cyPos, maxR: 145, life: -0.08, max: 0.55, color, lw: 6 });
+  shockwaves.push({ x: cxPos, y: cyPos, maxR: 96, life: -0.14, max: 0.48, color: '#ffffff', lw: 3.5 });
+
+  for(let i = 0; i < 42; i++){
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 110 + Math.random() * 320;
+    sparks.push({
+      x: cxPos + (Math.random() - 0.5) * 28,
+      y: cyPos + (Math.random() - 0.5) * 20,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 40,
+      r: 2.5 + Math.random() * 4.2,
+      life: -0.06,
+      max: 0.48 + Math.random() * 0.34,
+      color: i % 3 === 0 ? '#ffffff' : color
+    });
+  }
 }
 
 /* Traînée lumineuse directionnelle de l'attaquant vers la cible */
 export function spawnSlashTrail(fromEl, toEl, color = '#fbbf24', isCrit = false){
+  if(prefersReducedMotion()) return;
   if(!acv || !fromEl || !toEl) return;
   if(!aW || !aH) resizeArenaFx();
   const boardRect = acv.getBoundingClientRect();
@@ -181,10 +306,73 @@ function step(dt, t){
     if(shoot.life > .8) shoot = null;
   }
 
-  /* particules, ondes de choc et traînées d'impact de l'arène */
-  if(acx && (sparks.length || shockwaves.length || slashes.length)){
+  /* particules, sceaux, piliers, ondes de choc et traînées d'impact de l'arène */
+  const hasArenaFx = sparks.length || shockwaves.length || slashes.length || seals.length || convergers.length || pillars.length || finisherSlashes.length;
+  if(acx && hasArenaFx){
     acx.clearRect(0, 0, aW, aH);
     acx.globalCompositeOperation = 'lighter';
+
+    for(let i = pillars.length - 1; i >= 0; i--){
+      const pl = pillars[i];
+      pl.life += dt;
+      if(pl.life >= pl.max){ pillars.splice(i, 1); continue; }
+      const p = pl.life / pl.max;
+      const alpha = Math.sin(Math.min(1, p) * Math.PI) * 0.85;
+      const curW = pl.w * (1 - p * 0.45);
+      const grad = acx.createLinearGradient(pl.x - curW / 2, pl.y, pl.x + curW / 2, pl.y);
+      grad.addColorStop(0, 'rgba(251,191,36,0)');
+      grad.addColorStop(0.5, pl.color);
+      grad.addColorStop(1, 'rgba(251,191,36,0)');
+      acx.globalAlpha = alpha;
+      acx.fillStyle = grad;
+      acx.fillRect(pl.x - curW / 2, 0, curW, Math.min(aH, pl.y + 42));
+      acx.globalAlpha = alpha * 0.65;
+      acx.fillStyle = '#ffffff';
+      acx.fillRect(pl.x - Math.max(2, curW * 0.14), 0, Math.max(4, curW * 0.28), Math.min(aH, pl.y + 32));
+    }
+
+    for(let i = seals.length - 1; i >= 0; i--){
+      const sl = seals[i];
+      sl.life += dt;
+      if(sl.life >= sl.max){ seals.splice(i, 1); continue; }
+      const p = sl.life / sl.max;
+      const drawSweep = Math.min(1, p * 1.55) * Math.PI * 2;
+      const scale = 1.24 - 0.34 * Math.min(1, p * 1.3);
+      const rad = sl.r * scale;
+      const alpha = (1 - Math.pow(p, 1.8)) * 0.92;
+
+      acx.globalAlpha = alpha;
+      acx.strokeStyle = sl.color;
+      acx.lineWidth = 4.2 * (1 - p * 0.4);
+      acx.lineCap = 'round';
+      acx.beginPath();
+      acx.arc(sl.x, sl.y, rad, sl.rot, sl.rot + drawSweep);
+      acx.stroke();
+
+      acx.globalAlpha = alpha * 0.7;
+      acx.strokeStyle = '#fef08a';
+      acx.lineWidth = 1.8;
+      acx.beginPath();
+      acx.arc(sl.x, sl.y, rad * 0.72, sl.rot + Math.PI, sl.rot + Math.PI + drawSweep * 0.85);
+      acx.stroke();
+    }
+
+    for(let i = convergers.length - 1; i >= 0; i--){
+      const cvg = convergers[i];
+      cvg.life += dt;
+      if(cvg.life < 0) continue;
+      if(cvg.life >= cvg.max){ convergers.splice(i, 1); continue; }
+      const tNorm = cvg.life / cvg.max;
+      const ease = tNorm * tNorm * (3 - 2 * tNorm);
+      const omt = 1 - ease;
+      const px = omt * omt * cvg.sx + 2 * omt * ease * cvg.cx + ease * ease * cvg.tx;
+      const py = omt * omt * cvg.sy + 2 * omt * ease * cvg.cy + ease * ease * cvg.ty;
+      acx.globalAlpha = Math.sin(tNorm * Math.PI) * 0.95;
+      acx.fillStyle = cvg.color;
+      acx.beginPath();
+      acx.arc(px, py, cvg.r * (0.7 + (1 - tNorm) * 0.6), 0, Math.PI * 2);
+      acx.fill();
+    }
 
     for(let i = slashes.length - 1; i >= 0; i--){
       const sl = slashes[i];
@@ -207,6 +395,37 @@ function step(dt, t){
       acx.strokeStyle = grad;
       acx.lineWidth = sl.isCrit ? 6.5 : 4.2;
       acx.lineCap = 'round';
+      acx.beginPath();
+      acx.moveTo(sx, sy);
+      acx.lineTo(ex, ey);
+      acx.stroke();
+    }
+
+    for(let i = finisherSlashes.length - 1; i >= 0; i--){
+      const fs = finisherSlashes[i];
+      fs.life += dt;
+      if(fs.life >= fs.max){ finisherSlashes.splice(i, 1); continue; }
+      const p = fs.life / fs.max;
+      const head = Math.min(1, p * 3.4);
+      const tail = Math.max(0, (p - 0.34) * 1.55);
+      const sx = fs.x1 + (fs.x2 - fs.x1) * tail;
+      const sy = fs.y1 + (fs.y2 - fs.y1) * tail;
+      const ex = fs.x1 + (fs.x2 - fs.x1) * head;
+      const ey = fs.y1 + (fs.y2 - fs.y1) * head;
+      const alpha = (1 - Math.pow(p, 1.5)) * 0.98;
+
+      acx.globalAlpha = alpha;
+      acx.strokeStyle = fs.color;
+      acx.lineWidth = 14 * (1 - p * 0.55);
+      acx.lineCap = 'round';
+      acx.beginPath();
+      acx.moveTo(sx, sy);
+      acx.lineTo(ex, ey);
+      acx.stroke();
+
+      acx.globalAlpha = alpha;
+      acx.strokeStyle = '#ffffff';
+      acx.lineWidth = 5 * (1 - p * 0.5);
       acx.beginPath();
       acx.moveTo(sx, sy);
       acx.lineTo(ex, ey);

@@ -5,7 +5,7 @@
 import { tap, tick, whoosh, bell, playMusicScene } from './audio.js';
 import { getCardById, buildCarte } from './cards.js';
 import { openStoryTutorialDuel, openStoryFreeDuel } from './duel.js';
-import { getStoryProgress, markChapter1Done, markChapter2Done, markChapter3Done, onProgressChange } from './progression.js';
+import { getStoryProgress, markChapter1Done, markChapter2Done, markChapter3Done, markChapter4Done, onProgressChange } from './progression.js';
 
 const $ = s => document.querySelector(s);
 
@@ -202,6 +202,58 @@ const CHAPTERS = {
         text: 'Ta voix résonne maintenant parmi les Dieux, Yori ! Prépare ton deck pour l’ultime épreuve qui nous attend au sommet.'
       }
     ]
+  },
+
+  4: {
+    id: 4,
+    kanji: '第四章',
+    headerTitle: 'Chapitre 4 — Le Pacte d’Alchimie & de Givre',
+    tag: 'Chapitre 4 · Duel Libre contre Dame Akane',
+    title: 'Le Pacte d’Alchimie & de Givre',
+    thumb: IMG.chaos,
+    reward: 'Récompense : Φ — Le Nombre d’Or',
+    desc: 'Au seuil céleste, le Sage du Givre Haku et l’Alchimiste Pourpre Dame Akane barrent la route vers les Dieux. Brise l’alchimie d’Akane pour décrocher le Nombre d’Or.',
+    endTitle: 'Chapitre 4 Accompli',
+    endSub: 'Dame Akane et Haku reconnaissent l’équilibre de ton pinceau. Le Nombre d’Or Φ brille désormais sur ta route vers les Dieux !',
+    intro: [
+      {
+        img: IMG.gods, crop: 'crop-gods', anim: 'anim-pan-down', flash: true,
+        tag: 'Marches du Firmament', speaker: 'narrateur', name: 'Narrateur', role: 'Au-delà de la Porte',
+        text: 'Derrière la Porte gardée par Hypatie, l’air se fige en cristaux dorés. Deux silhouettes scellées par la glace et la braise veillent sur l’ultime ascension.'
+      },
+      {
+        img: IMG.ch2Temple, crop: 'crop-ch2-temple', anim: 'anim-ink-wipe', flash: false,
+        tag: 'Le Sage du Givre', speaker: 'haku', name: 'Haku', role: 'Sage du Givre',
+        text: 'Ton nom nous a précédés, jeune Scribe. Sous la glace immobile, aucune flamme imprudente ne survit… Voyons si Dame Akane daigne t’accorder un duel.'
+      },
+      {
+        img: IMG.chaos, crop: 'crop-chaos', anim: 'anim-chaos-shake', flash: true,
+        tag: 'L’Alchimiste Pourpre', speaker: 'akane', name: 'Dame Akane', role: 'Alchimiste Pourpre',
+        text: 'Haku est trop clément. Chaque sortilège que je tisse distille la vitalité de l’adversaire. Si tu veux parler aux Dieux, prouve que ton encre résiste à mon creuset !'
+      },
+      {
+        img: IMG.naru, crop: 'crop-naru', anim: 'anim-pan-right', flash: false,
+        tag: 'Conseil de Naru', speaker: 'naru', name: 'Naru', role: 'Fée du Pinceau',
+        text: 'Méfie-toi de ses Magies, Yori : chacune de ses incantations ronge tes PV directement ! Garde des contres ou frappe avant qu’elle ne t’épuise.'
+      },
+      {
+        img: IMG.ch2Duel, crop: 'crop-ch2-duel', anim: 'anim-ken-zoom', flash: true,
+        tag: 'Creuset & Flamme', speaker: 'yori', name: 'Yori', role: 'Jeune Scribe',
+        text: 'Mon trait ne tremblera ni devant le givre ni devant le pourpre ! Dame Akane, accepte mon duel !'
+      }
+    ],
+    epilogue: [
+      {
+        img: IMG.ch2Imbu, crop: 'crop-ch2-imbu', anim: 'anim-ink-wipe', flash: true,
+        tag: 'L’Équilibre Trouvé', speaker: 'akane', name: 'Dame Akane', role: 'Alchimiste Pourpre',
+        text: 'Fascinant… Ton encre a absorbé la morsure de l’alchimie sans jamais perdre sa mesure. Prends le Sceau Φ — Le Nombre d’Or : tu as gagné le droit d’approcher les Cieux.'
+      },
+      {
+        img: IMG.gods, crop: 'crop-gods', anim: 'anim-ken-zoom', flash: false,
+        tag: 'Aux Portes des Dieux', speaker: 'naru', name: 'Naru', role: 'Fée du Pinceau',
+        text: 'Le Nombre d’Or illumine tout l’horizon, Yori ! Haku lui-même s’efface devant ton pinceau… Le trône des Dieux est à portée de main.'
+      }
+    ]
   }
 };
 
@@ -241,6 +293,10 @@ function renderSpeakerPic(speaker){
     box.innerHTML = `<img src="${PORTRAITS.renji}" alt="Renji">`;
   } else if(speaker === 'hypatie'){
     box.innerHTML = `<img src="${PORTRAITS.hypatie}" alt="Hypatie">`;
+  } else if(speaker === 'haku'){
+    box.innerHTML = `<div class="story-kanji-portrait" style="--spk-accent:#7dd3fc" aria-label="Haku">氷</div>`;
+  } else if(speaker === 'akane'){
+    box.innerHTML = `<div class="story-kanji-portrait" style="--spk-accent:#f43f5e" aria-label="Dame Akane">紅</div>`;
   } else {
     box.innerHTML = `<span class="story-narrator-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 3.5l2 2-9.5 9.5-2-2 9.5-9.5z" fill="currentColor"/><path d="M9 13l-3.5 3.5c-.9.9-1.1 2.4-.5 3.5 1.1.6 2.6.4 3.5-.5L12 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
   }
@@ -250,8 +306,9 @@ function renderSpeakerPic(speaker){
 function syncMapUi(){
   const prog = getStoryProgress();
   const ch3Unlocked = Boolean(prog.ch2Done);
-  if(!ch3Unlocked && state.selectedMapCh === 3){
-    state.selectedMapCh = prog.ch1Done ? 2 : 1;
+  const ch4Unlocked = Boolean(prog.ch3Done);
+  if((!ch3Unlocked && state.selectedMapCh === 3) || (!ch4Unlocked && state.selectedMapCh === 4)){
+    state.selectedMapCh = ch3Unlocked ? 3 : (prog.ch1Done ? 2 : 1);
   }
 
   const statusEl = $('#storyMapImbuStatus');
@@ -262,7 +319,9 @@ function syncMapUi(){
   const ch1Node = document.querySelector('.map-node[data-ch="1"]');
   const ch2Node = document.querySelector('.map-node[data-ch="2"]');
   const ch3Node = document.querySelector('.map-node[data-ch="3"]');
+  const ch4Node = document.querySelector('.map-node[data-ch="4"]');
   const path23 = $('#mapPath23');
+  const path34 = $('#mapPath34');
 
   if(ch1Node){
     ch1Node.classList.toggle('is-done', prog.ch1Done);
@@ -284,9 +343,21 @@ function syncMapUi(){
     const st3 = $('#mapStateCh3');
     if(st3) st3.textContent = prog.ch3Done ? 'Accompli' : (ch3Unlocked ? 'Suivant' : 'Scellé');
   }
+  if(ch4Node){
+    ch4Node.classList.toggle('is-locked', !ch4Unlocked);
+    ch4Node.setAttribute('aria-disabled', ch4Unlocked ? 'false' : 'true');
+    ch4Node.classList.toggle('is-done', prog.ch4Done);
+    ch4Node.classList.toggle('is-selected', ch4Unlocked && state.selectedMapCh === 4);
+    const st4 = $('#mapStateCh4');
+    if(st4) st4.textContent = prog.ch4Done ? 'Accompli' : (ch4Unlocked ? 'Suivant' : 'Scellé');
+  }
   if(path23){
     path23.classList.toggle('map-link-locked', !ch3Unlocked);
     path23.classList.toggle('map-link-glow', ch3Unlocked);
+  }
+  if(path34){
+    path34.classList.toggle('map-link-locked', !ch4Unlocked);
+    path34.classList.toggle('map-link-glow', ch4Unlocked);
   }
 
   const ch = CHAPTERS[state.selectedMapCh] || CHAPTERS[1];
@@ -439,6 +510,17 @@ function launchChapterDuel(){
     }, () => {
       openStoryMap(3);
     });
+  } else if(chId === 4){
+    openStoryFreeDuel('akane', {
+      pauseSub: 'Chapitre 4 — Duel Libre contre Dame Akane',
+      winTitle: 'Dame Akane Vaincue !',
+      winDesc: 'Tu as percé les sortilèges de l’Alchimie Pourpre ! La route finale vers les Dieux s’illumine d’or.',
+      winBtnLabel: 'Sceller l’Alchimie'
+    }, () => {
+      openStoryEpilogue(4);
+    }, () => {
+      openStoryMap(4);
+    });
   } else {
     openStoryFreeDuel('renji', {
       pauseSub: 'Chapitre 2 — Duel Libre contre Renji',
@@ -461,6 +543,7 @@ function openEndCard(){
   if(chId === 1) markChapter1Done();
   else if(chId === 2) markChapter2Done();
   else if(chId === 3) markChapter3Done();
+  else if(chId === 4) markChapter4Done();
 
   $('#storyEndKanji').textContent = ch.kanji;
   $('#storyEndTitle').textContent = ch.endTitle;
@@ -489,6 +572,14 @@ function openEndCard(){
       if(titleEl) titleEl.textContent = 'Ω — La Fin de Tout';
       if(smallEl) smallEl.textContent = 'Récompense du Chapitre 3 : la carte Oméga « La Fin de Tout » couronne ta victoire face à Hypatie.';
       rewardBox.classList.remove('hidden');
+    } else if(chId === 4){
+      rewardPreview.innerHTML = '';
+      const phi = getCardById('gPHI');
+      if(phi) rewardPreview.appendChild(buildCarte(phi));
+      if(badgeEl) badgeEl.textContent = 'Sceau d’Or Révélé';
+      if(titleEl) titleEl.textContent = 'Φ — Le Nombre d’Or';
+      if(smallEl) smallEl.textContent = 'Récompense du Chapitre 4 : la carte « Le Nombre d’Or » consacre ton triomphe sur l’Alchimie Pourpre.';
+      rewardBox.classList.remove('hidden');
     } else {
       rewardBox.classList.add('hidden');
       rewardPreview.innerHTML = '';
@@ -497,7 +588,9 @@ function openEndCard(){
 
   const nextChBtn = $('#storyNextChBtn');
   if(nextChBtn){
-    nextChBtn.classList.toggle('hidden', chId !== 1);
+    const hasNext = Boolean(CHAPTERS[chId + 1]);
+    nextChBtn.classList.toggle('hidden', !hasNext);
+    if(hasNext) nextChBtn.textContent = `Chapitre ${chId + 1}`;
   }
 
   const ov = $('#storyEndOverlay');
@@ -536,8 +629,12 @@ function advanceSlide(){
 
 export function openStoryMap(focusChapterId){
   const prog = getStoryProgress();
-  const defaultCh = (prog.ch2Done && !prog.ch3Done) ? 3 : (prog.ch1Done && !prog.ch2Done ? 2 : 1);
-  const canFocus = focusChapterId && (focusChapterId !== 3 || prog.ch2Done);
+  const defaultCh = (prog.ch3Done && !prog.ch4Done)
+    ? 4
+    : ((prog.ch2Done && !prog.ch3Done) ? 3 : (prog.ch1Done && !prog.ch2Done ? 2 : 1));
+  const canFocus = focusChapterId &&
+    (focusChapterId !== 3 || prog.ch2Done) &&
+    (focusChapterId !== 4 || prog.ch3Done);
   state.selectedMapCh = canFocus ? focusChapterId : defaultCh;
   state.open = true;
   showMapView();
@@ -550,7 +647,9 @@ export function openStoryMap(focusChapterId){
 }
 
 export function openStoryChapter(chapterId = 1){
-  if(chapterId === 3 && !getStoryProgress().ch2Done) return;
+  const prog = getStoryProgress();
+  if(chapterId === 3 && !prog.ch2Done) return;
+  if(chapterId === 4 && !prog.ch3Done) return;
   const ch = CHAPTERS[chapterId] || CHAPTERS[1];
   state.open = true;
   state.chapterId = ch.id;
@@ -614,7 +713,9 @@ export function initStory(){
     btn.addEventListener('click', () => {
       const chId = Number(btn.dataset.ch);
       if(!CHAPTERS[chId]) return;
-      if(chId === 3 && !getStoryProgress().ch2Done) return;
+      const prog = getStoryProgress();
+      if(chId === 3 && !prog.ch2Done) return;
+      if(chId === 4 && !prog.ch3Done) return;
       state.selectedMapCh = chId;
       tap();
       syncMapUi();
@@ -665,12 +766,13 @@ export function initStory(){
   });
 
   $('#storyNextChBtn')?.addEventListener('click', () => {
-    openStoryChapter(2);
+    const nextId = state.chapterId + 1;
+    if(CHAPTERS[nextId]) openStoryChapter(nextId);
   });
 
   $('#storyEndMapBtn')?.addEventListener('click', () => {
     tap();
-    openStoryMap(state.chapterId === 1 ? 2 : 3);
+    openStoryMap(Math.min(4, state.chapterId + 1));
   });
 
   $('#storyEndMenuBtn')?.addEventListener('click', () => {

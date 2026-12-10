@@ -443,7 +443,7 @@ export function buildCarte(c, opts = {}){
     return shell;
   }
 
-  shell.className = `carte-shell aff-${c.affinite} rar-${rare}${c.artImg ? ' has-art-img' : ''}`;
+  shell.className = `carte-shell aff-${c.affinite} rar-${rare}${c.artImg ? ' has-art-img' : ''}${c.isGolden ? ' is-golden' : ''}`;
   const bas = c.categorie === 'monstre'
     ? `<div class="c-stats"><span class="c-atk">${svgIcon('atk')}<b>${c.atk}</b></span><span class="c-def">${svgIcon('def')}<b>${c.def}</b></span></div>`
     : `<div class="c-effet">${c.effet.txt}</div>`;
@@ -454,9 +454,10 @@ export function buildCarte(c, opts = {}){
     ? `<div class="c-v-fx"><b>Pouvoir :</b> ${c.effet.txt}</div>`
     : `<div class="c-v-fx muted">Carte classique — ${svgIcon('atk')} ${c.atk} / ${svgIcon('def')} ${c.def}</div>`;
   const symClass = c.symbole.length >= 3 ? ' multi multi3' : (c.symbole.length === 2 ? ' multi' : '');
+  const goldenSeal = c.isGolden ? '<span class="c-golden-badge">金 DORÉE</span>' : '';
   const artInner = c.artImg
-    ? `<img class="c-art-img" src="${c.artImg}" alt="${c.nom}" referrerpolicy="no-referrer"><span class="c-tag">${c.symbole} · Sceau Sacré</span>`
-    : `<span class="c-sym${symClass}">${c.symbole}</span><span class="c-tag">${FAMILLES[c.famille]}</span>${monFx}`;
+    ? `${goldenSeal}<img class="c-art-img" src="${c.artImg}" alt="${c.nom}" referrerpolicy="no-referrer"><span class="c-tag">${c.symbole} · Sceau Sacré</span>`
+    : `${goldenSeal}<span class="c-sym${symClass}">${c.symbole}</span><span class="c-tag">${FAMILLES[c.famille]}</span>${monFx}`;
 
   shell.innerHTML = `
     <div class="carte fam-${c.famille} cat-${c.categorie}">

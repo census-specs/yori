@@ -1,7 +1,7 @@
 /* ============================================================
    audio.js — Moteur Audio & Bande-Son Multi-Écrans YORI
-   Supporte les pistes locales Google Flow Music (/src/assets/audio/)
-   + synthèse musicale japonaise de secours (WebAudio)
+   Pistes musicales & effets sonores libres de droits (CC0)
+   (/src/assets/audio/) + synthèse de secours instantanée
    ============================================================ */
 const PREFS_KEY = 'yori_audio_prefs_v1';
 
@@ -18,6 +18,25 @@ export const TRACK_CATALOG = [
   { key: 'defeat',     label: 'Stinger — Défaite',       file: 'defeat.mp3',     loop: false, tempo: 72,  scale: [220, 196, 174.61, 146.83],                 mood: 'defeat' }
 ];
 
+const DEFAULT_SFX_URLS = {
+  tick:          '/src/assets/audio/sfx/tick.mp3',
+  tap:           '/src/assets/audio/sfx/tap.mp3',
+  whoosh:        '/src/assets/audio/sfx/whoosh.mp3',
+  bell:          '/src/assets/audio/sfx/bell.mp3',
+  summon:        '/src/assets/audio/sfx/summon.mp3',
+  ascension:     '/src/assets/audio/sfx/ascension.mp3',
+  burn:          '/src/assets/audio/sfx/burn.mp3',
+  ice:           '/src/assets/audio/sfx/ice.mp3',
+  seal:          '/src/assets/audio/sfx/seal.mp3',
+  regen:         '/src/assets/audio/sfx/regen.mp3',
+  hit:           '/src/assets/audio/sfx/hit.mp3',
+  crit:          '/src/assets/audio/sfx/crit.mp3',
+  shifumi_beat:  '/src/assets/audio/sfx/shifumi_beat.mp3',
+  shifumi_final: '/src/assets/audio/sfx/shifumi_final.mp3',
+  destroy:       '/src/assets/audio/sfx/destroy.mp3',
+  shuffle:       '/src/assets/audio/sfx/shuffle.mp3'
+};
+
 let AC = null;
 let sfxGain = null;
 let musicGain = null;
@@ -25,6 +44,9 @@ let noiseBuf = null;
 
 let prefs = loadPrefs();
 let localTracks = {};
+let sfxUrls = { ...DEFAULT_SFX_URLS };
+const sfxBuffers = {};
+const sfxLoading = new Set();
 let manifestLoaded = false;
 let currentScene = null;
 let activeHtmlAudio = null;
@@ -111,6 +133,42 @@ export function setAudioPrefs(patch){
   notifyListeners();
 }
 
+function preloadSfxBuffers(){
+  if(!AC) return;
+  Object.entries(sfxUrls).forEach(([key, url]) => {
+    if(!url || sfxBuffers[key] || sfxLoading.has(key)) return;
+    sfxLoading.add(key);
+    fetch(url)
+      .then(res => res.ok ? res.arrayBuffer() : null)
+      .then(arr => (arr && AC) ? AC.decodeAudioData(arr) : null)
+      .then(buf => {
+        if(buf) sfxBuffers[key] = buf;
+      })
+      .catch(() => {})
+      .finally(() => sfxLoading.delete(key));
+  });
+}
+
+function playSfxBuffer(key, gainMul = 1, playbackRate = 1){
+  if(!AC || !sfxGain || prefs.muted) return false;
+  const buf = sfxBuffers[key];
+  if(!buf) return false;
+  try {
+    if(AC.state === 'suspended') AC.resume().catch(() => {});
+    const src = AC.createBufferSource();
+    src.buffer = buf;
+    if(playbackRate !== 1) src.playbackRate.value = playbackRate;
+    const g = AC.createGain();
+    g.gain.value = Math.max(0, Math.min(1.5, gainMul));
+    src.connect(g);
+    g.connect(sfxGain);
+    src.start(0);
+    return true;
+  } catch(_e){
+    return false;
+  }
+}
+
 export async function loadAudioManifest(){
   if(manifestLoaded) return localTracks;
   manifestLoaded = true;
@@ -119,13 +177,19 @@ export async function loadAudioManifest(){
     if(res.ok){
       const data = await res.json();
       if(data && typeof data.tracks === 'object') localTracks = data.tracks;
+      if(data && typeof data.sfx === 'object') sfxUrls = { ...DEFAULT_SFX_URLS, ...data.sfx };
     }
   } catch(_e){}
+  preloadSfxBuffers();
   notifyListeners();
   if(currentScene && audioUnlocked && !prefs.muted && localTracks[currentScene]){
     startMusicForScene(currentScene);
   }
   return localTracks;
+}
+
+if(typeof window !== 'undefined'){
+  loadAudioManifest();
 }
 
 function ensureNoiseBuf(){
@@ -147,6 +211,7 @@ export function initAudio(){
     } catch(_e){}
   }
   if(AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  preloadSfxBuffers();
   if(!audioUnlocked){
     audioUnlocked = true;
     loadAudioManifest();
@@ -324,8 +389,9 @@ export function playStinger(key){
   }
 }
 
-/* ---------- Effets Sonores (SFX) ---------- */
+/* ---------- Effets Sonores (SFX réels CC0 + secours synthétique) ---------- */
 export function tick(){
+  if(playSfxBuffer('tick', 0.28, 0.94 + Math.random() * 0.14)) return;
   if(!AC || !sfxGain) return;
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
   o.type = 'square'; o.frequency.value = 1050 + Math.random() * 350;
@@ -335,6 +401,7 @@ export function tick(){
 }
 
 export function tap(){
+  if(playSfxBuffer('tap', 0.72, 0.97 + Math.random() * 0.06)) return;
   if(!AC || !sfxGain) return;
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
   o.type = 'triangle';
@@ -346,6 +413,7 @@ export function tap(){
 }
 
 export function whoosh(v = 0.12){
+  if(playSfxBuffer('whoosh', Math.max(0.45, Math.min(1, v * 5.2)))) return;
   if(!AC || !sfxGain) return;
   ensureNoiseBuf();
   const t = AC.currentTime;
@@ -359,6 +427,7 @@ export function whoosh(v = 0.12){
 }
 
 export function bell(){
+  if(playSfxBuffer('bell', 0.72)) return;
   if(!AC || !sfxGain) return;
   const t = AC.currentTime;
   [660, 990, 1320].forEach((f, i) => {
@@ -373,6 +442,7 @@ export function bell(){
 }
 
 export function cardSummon(){
+  if(playSfxBuffer('summon', 0.85)) return;
   if(!AC || !sfxGain) return;
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
   o.type = 'triangle';
@@ -383,7 +453,13 @@ export function cardSummon(){
   o.start(t); o.stop(t + 0.18);
 }
 
+export function cardShuffle(){
+  if(playSfxBuffer('shuffle', 0.78)) return;
+  cardSummon();
+}
+
 export function ascensionBoom(){
+  if(playSfxBuffer('ascension', 0.95)) return;
   if(!AC || !sfxGain) return;
   const t = AC.currentTime;
   [220, 329.63, 440, 659.25].forEach((f, i) => {
@@ -398,6 +474,8 @@ export function ascensionBoom(){
 }
 
 export function statusApply(kind = 'brulure'){
+  const sfxKey = kind === 'regen' ? 'regen' : (kind === 'entrave' ? 'ice' : (kind === 'sceau' ? 'seal' : 'burn'));
+  if(playSfxBuffer(sfxKey, 0.85)) return;
   if(!AC || !sfxGain) return;
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
   if(kind === 'regen'){
@@ -419,6 +497,7 @@ export function statusApply(kind = 'brulure'){
 }
 
 export function hitImpact(crit = false){
+  if(playSfxBuffer(crit ? 'crit' : 'hit', crit ? 0.95 : 0.85)) return;
   if(!AC || !sfxGain) return;
   const t = AC.currentTime;
   const o = AC.createOscillator(), g = AC.createGain();
@@ -441,7 +520,11 @@ export function hitImpact(crit = false){
 }
 
 export function fanfare(win){
-  playStinger(win ? 'victory' : 'defeat');
+  const key = win ? 'victory' : 'defeat';
+  if(localTracks[key] && !prefs.muted && audioUnlocked){
+    playStinger(key);
+    return;
+  }
   if(!AC || !sfxGain) return;
   const t = AC.currentTime;
   const notes = win ? [440, 554.37, 659.25, 880] : [330, 293.66, 220];
@@ -457,6 +540,7 @@ export function fanfare(win){
 }
 
 export function shifumiBeat(final = false){
+  if(playSfxBuffer(final ? 'shifumi_final' : 'shifumi_beat', final ? 0.95 : 0.78)) return;
   if(!AC || !sfxGain) return;
   const t = AC.currentTime;
   const o = AC.createOscillator(), g = AC.createGain();
@@ -469,6 +553,7 @@ export function shifumiBeat(final = false){
 }
 
 export function cardDestroy(){
+  if(playSfxBuffer('destroy', 0.9)) return;
   if(!AC || !sfxGain) return;
   ensureNoiseBuf();
   const t = AC.currentTime;
